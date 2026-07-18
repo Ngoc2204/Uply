@@ -65,3 +65,27 @@ packages/      Shared packages added as domains are implemented
 ## Current limitation
 
 Docker is required to run PostgreSQL, Redis, and Mailpit. The applications can be built without Docker, but database and queue readiness checks will be added with the persistence layer in the next phase.
+
+## Production deployment
+
+The production stack exposes only Caddy on port 80. PostgreSQL and Redis stay on the private Compose network.
+
+```bash
+cp .env.production.example .env.production
+# Replace every placeholder with a strong random secret.
+docker compose --env-file .env.production -f docker-compose.prod.yml config
+docker compose --env-file .env.production -f docker-compose.prod.yml build
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d postgres redis
+docker compose --env-file .env.production -f docker-compose.prod.yml --profile tools run --rm migrate
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d
+```
+
+Verify the deployment:
+
+```bash
+curl --fail http://127.0.0.1/api/v1/health/live
+curl --fail http://127.0.0.1/
+docker compose --env-file .env.production -f docker-compose.prod.yml ps
+```
+
+When a domain is available, replace `:80` in `deploy/Caddyfile` with the domain and set `WEB_ORIGIN` to its HTTPS URL. Caddy will then manage TLS automatically.

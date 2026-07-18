@@ -6,5 +6,15 @@ async function bootstrap() {
     logger: ['log', 'error', 'warn'],
   });
   app.enableShutdownHooks();
+
+  await new Promise<void>((resolve) => {
+    const shutdown = async () => {
+      await app.close();
+      resolve();
+    };
+
+    process.once('SIGTERM', () => void shutdown());
+    process.once('SIGINT', () => void shutdown());
+  });
 }
 void bootstrap();
