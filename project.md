@@ -439,7 +439,7 @@ Sau đó chọn tối đa 2–3 Portfolio Plus; ưu tiên SSL, maintenance, mont
 
 ## 15. Demo
 
-Seed workspace `Nova Digital Agency`, clients `Pet House`, `Green Shop`, `ABC Education`, monitor mẫu đủ trạng thái.
+Seed workspace `Your Web Studio`, clients `Demo Store`, `Learning Hub`, `Status Sandbox`, monitor mẫu đủ trạng thái.
 
 Demo target là service/container riêng:
 

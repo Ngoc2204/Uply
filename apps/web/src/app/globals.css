@@ -1,4 +1,4 @@
-@import url("https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,500,600,700&display=swap");
+@import url("https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap");
 @import "tailwindcss";
 
 :root {
@@ -11,7 +11,7 @@
   --color-ink: var(--ink);
   --color-cloud: var(--cloud);
   --color-mint: var(--mint);
-  --font-sans: "Cabinet Grotesk", "Segoe UI", sans-serif;
+  --font-sans: "Satoshi", "Segoe UI", sans-serif;
 }
 
 * {
@@ -27,7 +27,8 @@ body {
   margin: 0;
   background: var(--ink);
   color: var(--cloud);
-  font-family: "Cabinet Grotesk", "Segoe UI", sans-serif;
+  font-family: "Satoshi", "Segoe UI", sans-serif;
+  text-rendering: optimizeLegibility;
 }
 
 ::selection {
@@ -36,7 +37,21 @@ body {
 }
 
 .marquee {
-  animation: marquee 28s linear infinite;
+  animation: marquee 32s linear infinite;
+}
+
+button,
+a,
+input {
+  -webkit-tap-highlight-color: transparent;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f2f0e9;
+  box-shadow: 0 0 0 1000px #121814 inset;
+  transition: background-color 9999s ease-in-out 0s;
 }
 
 @keyframes marquee {

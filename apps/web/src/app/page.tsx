@@ -1,84 +1,118 @@
 "use client";
 
+import Link from "next/link";
 import { useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
   Activity,
-  ArrowUpRight,
+  ArrowRight,
+  BellRing,
   Check,
+  Clock3,
   Globe2,
+  LockKeyhole,
+  Radar,
   ShieldCheck,
-  Zap,
 } from "lucide-react";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-const features = [
+const signals = [
+  "Fast checks, useful alerts",
+  "One incident, not fifty messages",
+  "A clean history for every monitor",
+  "Workspace-ready access control",
+];
+
+const featureCards = [
   {
-    title: "Incident intelligence",
-    copy: "Configurable thresholds filter noise, open one incident, and resolve it automatically after a stable recovery.",
-    icon: Activity,
+    title: "Checks that stay readable",
+    copy: "See what failed, when it started, and whether the service recovered—without digging through noisy logs.",
+    icon: Radar,
+    className: "md:col-span-7",
   },
   {
-    title: "Tenant-safe by design",
-    copy: "Workspace and client boundaries are enforced in every query, policy, job, and automated isolation test.",
+    title: "Alert once",
+    copy: "Thresholds confirm an outage before Uply opens an incident.",
+    icon: BellRing,
+    className: "md:col-span-5",
+  },
+  {
+    title: "Every minute",
+    copy: "Scheduled workers keep checks moving without slowing the dashboard.",
+    icon: Clock3,
+    className: "md:col-span-4",
+  },
+  {
+    title: "Private by workspace",
+    copy: "Members only see the monitors and incidents that belong to their team.",
+    icon: LockKeyhole,
+    className: "md:col-span-4",
+  },
+  {
+    title: "Recovery included",
+    copy: "A stable response closes the incident and preserves the full timeline.",
     icon: ShieldCheck,
-  },
-  {
-    title: "Reliable background checks",
-    copy: "Redis-backed workers use deterministic job IDs, retries, and database constraints to stay idempotent.",
-    icon: Zap,
+    className: "md:col-span-4",
   },
 ];
 
-const states = [
-  "All systems operational",
-  "Threshold-aware incidents",
-  "Client-ready reporting",
-  "Redis-backed workers",
+const workflow = [
+  {
+    title: "Add a URL",
+    copy: "Enter yourwebsite.com or an API endpoint and choose how often it should be checked.",
+  },
+  {
+    title: "Let Uply confirm",
+    copy: "Repeated failures become one incident. One-off network noise stays out of your way.",
+  },
+  {
+    title: "Share the result",
+    copy: "Your team gets a simple status, response history, and a clear recovery time.",
+  },
 ];
 
 export default function Home() {
   const page = useRef<HTMLElement>(null);
-  const story = useRef<HTMLElement>(null);
+  const workflowSection = useRef<HTMLElement>(null);
 
   useGSAP(
     () => {
       gsap.from("[data-hero]", {
-        y: 36,
+        y: 24,
         opacity: 0,
-        duration: 0.9,
-        stagger: 0.1,
+        duration: 0.75,
+        stagger: 0.08,
         ease: "power3.out",
       });
 
-      gsap.utils.toArray<HTMLElement>("[data-card]").forEach((card, index) => {
-        gsap.fromTo(
-          card,
-          { y: 80, scale: 0.94, opacity: 0.3 },
-          {
-            y: index * -10,
-            scale: 1,
-            opacity: 1,
-            ease: "none",
-            scrollTrigger: {
-              trigger: card,
-              start: "top 88%",
-              end: "top 38%",
-              scrub: true,
-            },
+      gsap.fromTo(
+        "[data-visual]",
+        { scale: 0.9, opacity: 0.65 },
+        {
+          scale: 1,
+          opacity: 1,
+          ease: "none",
+          scrollTrigger: {
+            trigger: "[data-visual]",
+            start: "top 82%",
+            end: "bottom 35%",
+            scrub: true,
           },
-        );
-      });
+        },
+      );
 
-      if (story.current && window.matchMedia("(min-width: 900px)").matches) {
+      if (
+        workflowSection.current &&
+        window.matchMedia("(min-width: 900px)").matches
+      ) {
         ScrollTrigger.create({
-          trigger: story.current,
+          trigger: workflowSection.current,
           start: "top 18%",
-          end: "bottom 72%",
-          pin: "[data-story-title]",
+          end: "bottom 76%",
+          pin: "[data-workflow-title]",
           pinSpacing: false,
         });
       }
@@ -91,145 +125,144 @@ export default function Home() {
       ref={page}
       className="min-h-screen w-full max-w-full overflow-x-hidden bg-ink text-cloud"
     >
-      <nav className="fixed left-1/2 top-5 z-50 flex w-[min(94%,1180px)] -translate-x-1/2 items-center justify-between rounded-full border border-white/10 bg-ink/75 px-5 py-3 backdrop-blur-xl">
-        <a
-          href="#top"
-          className="flex items-center gap-2 font-semibold tracking-tight text-white"
+      <nav className="fixed left-1/2 top-4 z-50 flex w-[min(94%,1120px)] -translate-x-1/2 items-center justify-between rounded-full border border-white/10 bg-ink/80 px-4 py-2.5 shadow-xl shadow-black/15 backdrop-blur-xl">
+        <Link
+          href="/"
+          className="flex items-center gap-2 font-bold tracking-[-0.03em] text-white"
         >
           <span className="grid size-8 place-items-center rounded-full bg-mint text-ink">
-            <Activity size={17} />
+            <Activity size={16} strokeWidth={2.4} />
           </span>
           Uply
-        </a>
-        <div className="hidden items-center gap-8 text-sm text-white/65 md:flex">
+        </Link>
+        <div className="hidden items-center gap-6 text-sm text-white/60 md:flex">
           <a href="#platform" className="transition-colors hover:text-white">
-            Platform
+            Product
           </a>
           <a href="#workflow" className="transition-colors hover:text-white">
-            Workflow
-          </a>
-          <a href="#security" className="transition-colors hover:text-white">
-            Security
+            How it works
           </a>
         </div>
-        <a
-          href="#launch"
-          className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-ink transition-transform hover:scale-105"
-        >
-          Open dashboard
-        </a>
+        <div className="flex items-center gap-1.5">
+          <Link
+            href="/login"
+            className="rounded-full px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+          >
+            Log in
+          </Link>
+          <Link
+            href="/register"
+            className="rounded-full bg-white px-4 py-2 text-sm font-bold text-ink transition-transform hover:scale-[1.03]"
+          >
+            Create account
+          </Link>
+        </div>
       </nav>
 
-      <section
-        id="top"
-        className="relative mx-auto grid min-h-screen max-w-[1440px] items-center gap-14 px-6 pb-24 pt-36 lg:grid-cols-[1.05fr_.95fr] lg:px-12"
-      >
+      <section className="relative mx-auto grid max-w-[1320px] items-center gap-10 px-5 pb-16 pt-32 lg:grid-cols-[1.08fr_.92fr] lg:px-10 lg:pb-20 lg:pt-36">
         <div className="relative z-10">
           <p
             data-hero
-            className="mb-7 flex items-center gap-3 text-sm font-medium uppercase tracking-[0.18em] text-mint"
+            className="mb-5 flex items-center gap-2 text-sm font-medium text-mint"
           >
-            <span className="size-2 rounded-full bg-mint shadow-[0_0_18px_#8fffc1]" />{" "}
-            Monitoring without the noise
+            <span className="size-1.5 rounded-full bg-mint shadow-[0_0_14px_#9fffc8]" />
+            Website monitoring for small teams
           </p>
           <h1
             data-hero
-            className="max-w-6xl text-[clamp(3.25rem,7vw,7.4rem)] font-semibold leading-[0.9] tracking-[-0.06em] text-white"
+            className="max-w-5xl text-[clamp(3.4rem,6.7vw,6.7rem)] font-bold leading-[0.91] tracking-[-0.065em] text-white"
           >
-            Know before your clients do.
+            Catch downtime
+            <span
+              aria-hidden="true"
+              className="mx-3 inline-block h-[.54em] w-[1.25em] rounded-full bg-[url('/signal-strip.svg')] bg-cover bg-center align-[.08em] ring-1 ring-white/15"
+            />
+            before your users do.
           </h1>
           <p
             data-hero
-            className="mt-8 max-w-xl text-lg leading-8 text-white/60"
+            className="mt-6 max-w-xl text-base leading-7 text-white/58 md:text-lg"
           >
-            Uply watches every client website and API, turns repeated failures
-            into clear incidents, and keeps teams aligned from one focused
-            workspace.
+            Uply checks your websites and APIs, confirms real incidents, and
+            keeps the result understandable from first failure to recovery.
           </p>
-          <div data-hero className="mt-10 flex flex-col gap-3 sm:flex-row">
-            <a
-              href="#launch"
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-mint px-7 py-4 font-semibold text-ink transition-transform hover:scale-105"
+          <div data-hero className="mt-8 flex flex-wrap gap-3">
+            <Link
+              href="/register"
+              className="inline-flex items-center gap-2 rounded-full bg-mint px-6 py-3.5 font-bold text-ink transition-transform hover:scale-[1.03]"
             >
-              Start monitoring <ArrowUpRight size={18} />
-            </a>
+              Start free <ArrowRight size={17} />
+            </Link>
             <a
               href="#platform"
-              className="inline-flex items-center justify-center rounded-full border border-white/20 px-7 py-4 font-semibold text-white transition-colors hover:bg-white hover:text-ink"
+              className="rounded-full border border-white/16 px-6 py-3.5 font-semibold text-white transition-colors hover:bg-white hover:text-ink"
             >
-              Explore the platform
+              See the product
             </a>
           </div>
         </div>
 
         <div
           data-hero
-          className="relative mx-auto w-full max-w-2xl overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.06] p-3 shadow-2xl shadow-black/50"
+          data-visual
+          className="relative mx-auto w-full max-w-xl overflow-hidden rounded-[1.6rem] border border-white/10 bg-[#111713] p-3 shadow-2xl shadow-black/35"
         >
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_10%,rgba(143,255,193,.18),transparent_38%)]" />
-          <div className="relative rounded-[1.4rem] border border-white/10 bg-[#101512] p-5 sm:p-7">
-            <div className="mb-10 flex items-center justify-between">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_80%_0%,rgba(159,255,200,.15),transparent_42%)]" />
+          <div className="relative rounded-[1.15rem] border border-white/8 bg-[#0d120f] p-5">
+            <div className="mb-5 flex items-center justify-between">
               <div>
-                <p className="text-sm text-white/45">Workspace health</p>
-                <p className="mt-1 text-xl font-semibold">Nova Digital</p>
+                <p className="text-xs text-white/38">Live monitors</p>
+                <p className="mt-1 font-semibold text-white">Your workspace</p>
               </div>
-              <span className="rounded-full bg-mint/10 px-3 py-1.5 text-xs font-medium text-mint">
-                12 / 12 online
+              <span className="flex items-center gap-2 text-xs font-medium text-mint">
+                <span className="size-1.5 rounded-full bg-mint" />
+                Checking now
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-3">
-              {["99.98%", "184 ms", "0 open"].map((value, index) => (
+            <div className="space-y-2">
+              {[
+                ["yourwebsite.com", "Online", "182 ms"],
+                ["api.yourwebsite.com", "Online", "241 ms"],
+                ["status.yourwebsite.com", "Online", "96 ms"],
+              ].map(([target, status, timing]) => (
                 <div
-                  key={value}
-                  className="rounded-2xl border border-white/10 bg-white/[0.04] p-4"
+                  key={target}
+                  className="group flex items-center justify-between rounded-xl border border-white/8 bg-white/[0.035] p-3.5 transition-colors hover:bg-white/[0.07]"
                 >
-                  <p className="text-[11px] uppercase tracking-widest text-white/35">
-                    {["Uptime", "Response", "Incidents"][index]}
-                  </p>
-                  <p className="mt-3 text-xl font-semibold text-white">
-                    {value}
-                  </p>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/5 text-white/55">
+                      <Globe2 size={15} />
+                    </span>
+                    <span className="truncate text-sm font-medium text-white">
+                      {target}
+                    </span>
+                  </div>
+                  <div className="ml-3 flex items-center gap-3 text-xs">
+                    <span className="text-white/35">{timing}</span>
+                    <span className="rounded-full bg-mint/10 px-2.5 py-1 font-medium text-mint">
+                      {status}
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>
-            <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-              <div className="mb-8 flex items-center justify-between">
-                <p className="font-medium">Response time</p>
-                <p className="text-xs text-white/35">Last 24 hours</p>
-              </div>
-              <svg
-                viewBox="0 0 560 150"
-                className="w-full"
-                aria-label="Response time chart"
-              >
-                <defs>
-                  <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stopColor="#8fffc1" stopOpacity=".35" />
-                    <stop offset="1" stopColor="#8fffc1" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <path
-                  d="M0 108 C45 95,55 52,100 70 S170 125,215 85 S285 32,330 62 S400 115,445 76 S510 38,560 48 V150 H0Z"
-                  fill="url(#area)"
-                />
-                <path
-                  d="M0 108 C45 95,55 52,100 70 S170 125,215 85 S285 32,330 62 S400 115,445 76 S510 38,560 48"
-                  fill="none"
-                  stroke="#8fffc1"
-                  strokeWidth="3"
-                />
-              </svg>
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-dashed border-white/12 px-4 py-3 text-xs text-white/35">
+              <Check size={14} className="text-mint" />
+              Next check runs automatically
             </div>
           </div>
         </div>
       </section>
 
-      <div className="overflow-hidden border-y border-white/10 py-5">
-        <div className="marquee flex w-max gap-12 text-sm uppercase tracking-[0.22em] text-white/45">
-          {[...states, ...states].map((state, index) => (
-            <span key={`${state}-${index}`} className="flex items-center gap-3">
-              <Check size={15} className="text-mint" />
-              {state}
+      <div className="overflow-hidden border-y border-white/8 py-3.5">
+        <div className="marquee flex w-max gap-10 text-xs font-medium uppercase tracking-[0.15em] text-white/38">
+          {[...signals, ...signals].map((signal, index) => (
+            <span
+              key={`${signal}-${index}`}
+              className="flex items-center gap-2.5"
+            >
+              <span className="size-1 rounded-full bg-mint" />
+              {signal}
             </span>
           ))}
         </div>
@@ -237,34 +270,33 @@ export default function Home() {
 
       <section
         id="platform"
-        className="mx-auto max-w-[1440px] px-6 py-32 md:py-48 lg:px-12"
+        className="mx-auto max-w-[1320px] px-5 py-[clamp(5rem,9vw,8rem)] lg:px-10"
       >
-        <div className="mb-20 flex flex-col justify-between gap-8 md:flex-row md:items-end">
-          <h2 className="max-w-4xl text-5xl font-semibold leading-[.98] tracking-[-0.05em] text-white md:text-7xl">
-            Everything your team needs to stay ahead.
+        <div className="mb-10 flex flex-col justify-between gap-5 md:flex-row md:items-end">
+          <h2 className="max-w-3xl text-[clamp(2.6rem,5vw,4.8rem)] font-bold leading-[.96] tracking-[-0.055em] text-white">
+            Less noise. More certainty.
           </h2>
-          <p className="max-w-sm leading-7 text-white/50">
-            Designed around reliable signals, strict data boundaries, and the
-            moments that matter during an outage.
+          <p className="max-w-sm text-sm leading-6 text-white/48 md:text-base">
+            Built around the few details a team actually needs when something
+            stops responding.
           </p>
         </div>
-        <div className="grid grid-flow-dense grid-cols-1 gap-0 overflow-hidden rounded-[2rem] border border-white/10 md:grid-cols-12">
-          {features.map(({ title, copy, icon: Icon }, index) => (
+        <div className="grid grid-flow-dense grid-cols-1 overflow-hidden rounded-[1.5rem] border border-white/10 md:grid-cols-12">
+          {featureCards.map(({ title, copy, icon: Icon, className }) => (
             <article
               key={title}
-              data-card
-              className={`${index === 0 ? "md:col-span-7" : index === 1 ? "md:col-span-5" : "md:col-span-12"} group min-h-80 overflow-hidden border-white/10 bg-white/[0.04] p-8 transition-colors hover:bg-white/[0.08] md:border-r md:p-12`}
+              className={`${className} group min-h-56 border-b border-white/10 bg-white/[0.035] p-6 transition-colors last:border-b-0 hover:bg-white/[0.075] md:border-r md:p-7`}
             >
-              <div className="flex h-full flex-col justify-between gap-16">
+              <div className="flex h-full flex-col justify-between gap-10">
                 <Icon
-                  className="text-mint transition-transform duration-700 ease-out group-hover:scale-125"
-                  size={30}
+                  size={23}
+                  className="text-mint transition-transform duration-700 ease-out group-hover:scale-110"
                 />
                 <div>
-                  <h3 className="text-3xl font-semibold tracking-tight text-white">
+                  <h3 className="text-xl font-bold tracking-[-0.025em] text-white md:text-2xl">
                     {title}
                   </h3>
-                  <p className="mt-4 max-w-xl leading-7 text-white/50">
+                  <p className="mt-2.5 max-w-xl text-sm leading-6 text-white/45">
                     {copy}
                   </p>
                 </div>
@@ -276,86 +308,55 @@ export default function Home() {
 
       <section
         id="workflow"
-        ref={story}
-        className="mx-auto grid max-w-[1440px] gap-16 px-6 py-32 md:py-48 lg:grid-cols-[.8fr_1.2fr] lg:px-12"
+        ref={workflowSection}
+        className="mx-auto grid max-w-[1320px] gap-9 px-5 pb-[clamp(5rem,9vw,8rem)] lg:grid-cols-[.7fr_1.3fr] lg:px-10"
       >
         <div>
           <h2
-            data-story-title
-            className="max-w-md text-5xl font-semibold leading-none tracking-[-0.05em] text-white md:text-7xl"
+            data-workflow-title
+            className="max-w-md text-[clamp(2.6rem,5vw,4.8rem)] font-bold leading-[.96] tracking-[-0.055em] text-white"
           >
-            From signal to resolution.
+            A clear path from check to recovery.
           </h2>
         </div>
-        <div className="space-y-8">
-          {["Check", "Confirm", "Communicate", "Recover"].map(
-            (title, index) => (
-              <article
-                key={title}
-                data-card
-                className="sticky rounded-[2rem] border border-white/10 bg-[#151b17] p-8 shadow-2xl md:p-12"
-                style={{ top: `${14 + index * 3}vh` }}
-              >
-                <p className="text-sm font-medium text-mint">
-                  {String(index + 1).padStart(2, "0")}
-                </p>
-                <h3 className="mt-12 text-4xl font-semibold tracking-tight text-white md:text-6xl">
-                  {title}
-                </h3>
-                <p className="mt-5 max-w-lg text-lg leading-8 text-white/50">
-                  {
-                    [
-                      "A scheduled worker validates the target and records a bounded, useful result.",
-                      "Failure thresholds remove one-off noise before an incident is opened.",
-                      "Idempotent notifications keep agency teams and clients informed without duplicates.",
-                      "Consecutive successes close the incident and preserve a complete timeline.",
-                    ][index]
-                  }
-                </p>
-              </article>
-            ),
-          )}
-        </div>
-      </section>
-
-      <section
-        id="security"
-        className="mx-auto max-w-[1440px] px-6 py-32 md:py-48 lg:px-12"
-      >
-        <div className="rounded-[2.5rem] bg-cloud px-7 py-16 text-ink md:px-16 md:py-24">
-          <Globe2 size={34} />
-          <h2 className="mt-12 max-w-5xl text-5xl font-semibold leading-[.95] tracking-[-0.055em] md:text-8xl">
-            Built for trust across every workspace.
-          </h2>
-          <div className="mt-16 grid gap-px overflow-hidden rounded-2xl bg-ink/10 md:grid-cols-3">
-            {[
-              "Tenant-aware queries",
-              "SSRF-safe HTTP checks",
-              "Rotated sessions",
-            ].map((item) => (
-              <div key={item} className="bg-cloud p-6 font-medium">
-                {item}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <footer id="launch" className="px-6 pb-8 pt-24 lg:px-12">
-        <div className="mx-auto max-w-[1440px] rounded-[2.5rem] bg-mint p-8 text-ink md:p-16">
-          <h2 className="max-w-5xl text-5xl font-semibold leading-[.95] tracking-[-0.055em] md:text-8xl">
-            Your clients expect uptime. Stay one step ahead.
-          </h2>
-          <div className="mt-14 flex flex-col justify-between gap-8 border-t border-ink/15 pt-8 md:flex-row md:items-center">
-            <a
-              href="mailto:hello@uply.dev"
-              className="inline-flex w-fit items-center gap-2 rounded-full bg-ink px-7 py-4 font-semibold text-white transition-transform hover:scale-105"
+        <div className="flex flex-col overflow-hidden rounded-[1.5rem] border border-white/10 md:min-h-96 md:flex-row">
+          {workflow.map((item, index) => (
+            <article
+              key={item.title}
+              className="group flex flex-1 flex-col justify-between border-b border-white/10 bg-[#121814] p-6 transition-[flex,background-color] duration-500 hover:flex-[1.55] hover:bg-[#19221c] md:border-b-0 md:border-r md:p-7 md:last:border-r-0"
             >
-              Launch Uply <ArrowUpRight size={18} />
-            </a>
-            <p className="text-sm text-ink/60">
-              Uply monitoring platform · Portfolio build
-            </p>
+              <span className="text-sm font-semibold text-mint">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <div className="mt-16">
+                <h3 className="text-2xl font-bold tracking-[-0.03em] text-white">
+                  {item.title}
+                </h3>
+                <p className="mt-3 text-sm leading-6 text-white/45 opacity-80 transition-opacity duration-500 group-hover:opacity-100">
+                  {item.copy}
+                </p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <footer className="px-5 pb-5 lg:px-10">
+        <div className="mx-auto max-w-[1320px] overflow-hidden rounded-[1.8rem] bg-mint p-7 text-ink md:p-10">
+          <div className="flex flex-col justify-between gap-8 md:flex-row md:items-end">
+            <h2 className="max-w-3xl text-[clamp(2.7rem,5.5vw,5.5rem)] font-bold leading-[.92] tracking-[-0.06em]">
+              Your next incident should not be a surprise.
+            </h2>
+            <Link
+              href="/register"
+              className="inline-flex w-fit shrink-0 items-center gap-2 rounded-full bg-ink px-6 py-3.5 font-bold text-white transition-transform hover:scale-[1.03]"
+            >
+              Create your account <ArrowRight size={17} />
+            </Link>
+          </div>
+          <div className="mt-10 flex flex-col justify-between gap-3 border-t border-ink/15 pt-5 text-sm text-ink/55 sm:flex-row">
+            <p>Uply · Website and API monitoring</p>
+            <p>Built for teams that prefer clear answers.</p>
           </div>
         </div>
       </footer>

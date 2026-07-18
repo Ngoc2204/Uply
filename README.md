@@ -4,10 +4,12 @@ Uply is a multi-tenant website and API monitoring platform for agencies. It sche
 
 ## Status
 
-Foundation is in place:
+Foundation and the first real product flow are in place:
 
-- Next.js 16 App Router web application with a GSAP-powered landing page.
-- NestJS 11 REST API with `/api/v1` prefix, strict validation, CORS, and liveness endpoint.
+- Compact Next.js 16 interface with landing, registration, login, and authenticated dashboard routes.
+- NestJS 11 REST API with registration, login, logout, `GET /auth/me`, strict validation, and liveness.
+- Passwords hashed with Node.js scrypt and sessions stored in signed HttpOnly cookies.
+- Registration creates the first workspace and owner membership in one PostgreSQL transaction.
 - NestJS standalone worker process ready for BullMQ processors.
 - pnpm workspace and Turborepo task orchestration.
 - PostgreSQL 18, Redis 8, and Mailpit local services through Docker Compose.
@@ -64,7 +66,7 @@ packages/      Shared packages added as domains are implemented
 
 ## Current limitation
 
-Docker is required to run PostgreSQL, Redis, and Mailpit. The applications can be built without Docker, but database and queue readiness checks will be added with the persistence layer in the next phase.
+Authentication is live, but monitor CRUD and scheduled HTTP checks are the next milestone. The dashboard intentionally shows an empty state until that flow is implemented.
 
 ## Production deployment
 
