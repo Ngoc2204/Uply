@@ -75,12 +75,12 @@ Workspace
 └── Audit Logs
 ```
 
-| Role | Quyền chính |
-| --- | --- |
-| `OWNER` | Toàn quyền, quản lý workspace/member |
-| `ADMIN` | Quản lý client, monitor, incident, notification |
-| `MEMBER` | Xem monitor/check, acknowledge incident |
-| `VIEWER` | Chỉ đọc dashboard, monitor, incident |
+| Role     | Quyền chính                                     |
+| -------- | ----------------------------------------------- |
+| `OWNER`  | Toàn quyền, quản lý workspace/member            |
+| `ADMIN`  | Quản lý client, monitor, incident, notification |
+| `MEMBER` | Xem monitor/check, acknowledge incident         |
+| `VIEWER` | Chỉ đọc dashboard, monitor, incident            |
 
 `CLIENT` không phải workspace role. Client user liên kết qua `ClientUser` và chỉ truy cập portal.
 
@@ -131,13 +131,13 @@ ANY ACTIVE STATE → PAUSED
 PAUSED → PENDING
 ```
 
-| Status | Ý nghĩa |
-| --- | --- |
-| `PENDING` | Chưa có check hợp lệ sau create/resume |
-| `UP` | Check thành công, không trong recovery |
+| Status     | Ý nghĩa                                |
+| ---------- | -------------------------------------- |
+| `PENDING`  | Chưa có check hợp lệ sau create/resume |
+| `UP`       | Check thành công, không trong recovery |
 | `UNSTABLE` | Có lỗi nhưng chưa đủ failure threshold |
-| `DOWN` | Đủ ngưỡng lỗi và có incident mở |
-| `PAUSED` | User chủ động tạm dừng |
+| `DOWN`     | Đủ ngưỡng lỗi và có incident mở        |
+| `PAUSED`   | User chủ động tạm dừng                 |
 
 Check thành công khi không có timeout/DNS/connect/TLS error, HTTP status đúng, keyword đúng và URL cuối sau redirect vượt SSRF validation. Không lưu toàn bộ response; chỉ đọc giới hạn nhỏ và lưu error đã sanitize.
 

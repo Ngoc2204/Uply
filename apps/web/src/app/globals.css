@@ -1,0 +1,58 @@
+@import url("https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,500,600,700&display=swap");
+@import "tailwindcss";
+
+:root {
+  --ink: #0b0f0c;
+  --cloud: #f2f0e9;
+  --mint: #8fffc1;
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-cloud: var(--cloud);
+  --color-mint: var(--mint);
+  --font-sans: "Cabinet Grotesk", "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--ink);
+}
+
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--cloud);
+  font-family: "Cabinet Grotesk", "Segoe UI", sans-serif;
+}
+
+::selection {
+  background: var(--mint);
+  color: var(--ink);
+}
+
+.marquee {
+  animation: marquee 28s linear infinite;
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .marquee {
+    animation: none;
+  }
+}
