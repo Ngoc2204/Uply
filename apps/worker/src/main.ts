@@ -7,8 +7,11 @@ async function bootstrap() {
   });
   app.enableShutdownHooks();
 
+  const keepAlive = setInterval(() => undefined, 60_000);
+
   await new Promise<void>((resolve) => {
     const shutdown = async () => {
+      clearInterval(keepAlive);
       await app.close();
       resolve();
     };
