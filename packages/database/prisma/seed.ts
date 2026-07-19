@@ -1,22 +1,13 @@
 import { PrismaClient } from '../src/generated/client/index.js';
-import * as crypto from 'crypto';
-import * as util from 'util';
 
-const scrypt = util.promisify(crypto.scrypt);
-
-async function hashPassword(password: string) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const hash = (await scrypt(password, salt, 64)) as Buffer;
-  return `scrypt$${salt}$${hash.toString('hex')}`;
-}
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('Start seeding...');
   
-  // Seed User
-  const passwordHash = await hashPassword('password123');
+  // Seed User with argon2 hash of 'password123'
+  const passwordHash = '$argon2id$v=19$m=65536,t=3,p=4$pct7jLlg1u1ThD/QoppToQ$VqR/WG+JnIgBS68uX0WKZOLr8q2GrmDT8G025AB0+yI';
   const user = await prisma.user.upsert({
     where: { email: 'demo@uply.test' },
     update: {},
