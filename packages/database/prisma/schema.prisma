@@ -20,6 +20,7 @@ model User {
   passwordHash String
   displayName  String
   memberships  WorkspaceMember[]
+  sessions     RefreshSession[]
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 }
@@ -44,5 +45,19 @@ model WorkspaceMember {
   createdAt   DateTime      @default(now())
 
   @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model RefreshSession {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String
+  ipAddress String?
+  userAgent String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
   @@index([userId])
 }

@@ -3,46 +3,23 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import {
-  createHmac,
-  randomBytes,
-  scrypt as nodeScrypt,
-  timingSafeEqual,
-} from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import * as argon2 from 'argon2';
+import { JwtService } from '@nestjs/jwt';
 import { DatabaseService } from '../database.service';
 import type { LoginDto, RegisterDto } from './auth.dto';
+import { Request } from 'express';
 
-const SESSION_SECONDS = 60 * 60 * 24 * 7;
-
-type SessionPayload = {
-  sub: string;
-  email: string;
-  iat: number;
-  exp: number;
-};
-
-function deriveKey(password: string, salt: string) {
-  return new Promise<Buffer>((resolve, reject) => {
-    nodeScrypt(password, salt, 64, (error, key) => {
-      if (error) {
-        reject(error);
-        return;
-      }
-      resolve(key);
-    });
-  });
-}
-
-function encode(value: object | string) {
-  const content = typeof value === 'string' ? value : JSON.stringify(value);
-  return Buffer.from(content).toString('base64url');
-}
+const REFRESH_SESSION_SECONDS = 60 * 60 * 24 * 7;
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly jwtService: JwtService,
+  ) {}
 
-  async register(input: RegisterDto) {
+  async register(input: RegisterDto, ipAddress?: string, userAgent?: string) {
     const database = await this.database.getClient();
     const email = input.email.trim().toLowerCase();
     const existing = await database.user.findUnique({
@@ -54,7 +31,7 @@ export class AuthService {
       throw new ConflictException('An account with this email already exists');
     }
 
-    const passwordHash = await this.hashPassword(input.password);
+    const passwordHash = await argon2.hash(input.password);
     const displayName = input.displayName.trim();
     const slugBase =
       displayName
@@ -90,27 +67,20 @@ export class AuthService {
       return createdUser;
     });
 
-    return { user, token: this.createSession(user.id, user.email) };
+    const accessToken = this.jwtService.sign({ sub: user.id, email: user.email });
+    const refreshToken = await this.createRefreshSession(user.id, ipAddress, userAgent);
+
+    return { user, accessToken, refreshToken };
   }
 
-  async login(input: LoginDto) {
+  async login(input: LoginDto, ipAddress?: string, userAgent?: string) {
     const database = await this.database.getClient();
     const email = input.email.trim().toLowerCase();
     const user = await database.user.findUnique({
       where: { email },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        passwordHash: true,
-        createdAt: true,
-      },
     });
 
-    if (
-      !user ||
-      !(await this.verifyPassword(input.password, user.passwordHash))
-    ) {
+    if (!user || !(await argon2.verify(user.passwordHash, input.password))) {
       throw new UnauthorizedException('Email or password is incorrect');
     }
 
@@ -120,106 +90,91 @@ export class AuthService {
       displayName: user.displayName,
       createdAt: user.createdAt,
     };
+
+    const accessToken = this.jwtService.sign({ sub: user.id, email: user.email });
+    const refreshToken = await this.createRefreshSession(user.id, ipAddress, userAgent);
+
     return {
       user: safeUser,
-      token: this.createSession(user.id, user.email),
+      accessToken,
+      refreshToken,
     };
   }
 
-  async getSessionUser(token?: string) {
-    if (!token) {
-      throw new UnauthorizedException('Sign in to continue');
+  async refresh(refreshTokenStr: string, ipAddress?: string, userAgent?: string) {
+    const database = await this.database.getClient();
+    const hash = await this.hashToken(refreshTokenStr);
+    
+    // In a real app we'd verify the exact tokenHash using argon2 if we saved a hash of the token
+    // Wait, the prompt says "Refresh token is randomly generated, hash saved in DB (in RefreshSession)".
+    // So we need to look up all active sessions and find the matching hash, or store the session ID in the cookie along with the token.
+    // Easiest is: token = sessionId + '.' + randomBytes.
+    
+    // We will decode the token to get sessionId.
+    const parts = refreshTokenStr.split('.');
+    if (parts.length !== 2) throw new UnauthorizedException('Invalid refresh token');
+    const [sessionId, tokenSecret] = parts;
+
+    const session = await database.refreshSession.findUnique({
+      where: { id: sessionId },
+      include: { user: true },
+    });
+
+    if (!session || session.revokedAt || session.expiresAt < new Date()) {
+      throw new UnauthorizedException('Session is invalid or expired');
     }
 
-    const payload = this.verifySession(token);
+    const isValid = await argon2.verify(session.tokenHash, tokenSecret);
+    if (!isValid) {
+      throw new UnauthorizedException('Session is invalid');
+    }
+
+    // Optionally revoke the old session and create a new one (refresh token rotation)
+    await database.refreshSession.update({
+      where: { id: sessionId },
+      data: { revokedAt: new Date() },
+    });
+
+    const accessToken = this.jwtService.sign({ sub: session.user.id, email: session.user.email });
+    const newRefreshToken = await this.createRefreshSession(session.user.id, ipAddress, userAgent);
+
+    return {
+      accessToken,
+      refreshToken: newRefreshToken,
+    };
+  }
+
+  async logout(refreshTokenStr: string) {
+    if (!refreshTokenStr) return;
+    const parts = refreshTokenStr.split('.');
+    if (parts.length === 2) {
+      const database = await this.database.getClient();
+      await database.refreshSession.update({
+        where: { id: parts[0] },
+        data: { revokedAt: new Date() },
+      }).catch(() => {});
+    }
+  }
+
+  private async createRefreshSession(userId: string, ipAddress?: string, userAgent?: string) {
     const database = await this.database.getClient();
-    const user = await database.user.findUnique({
-      where: { id: payload.sub },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        createdAt: true,
-        memberships: {
-          take: 1,
-          select: {
-            role: true,
-            workspace: {
-              select: { id: true, name: true, slug: true },
-            },
-          },
-        },
+    const tokenSecret = randomBytes(32).toString('hex');
+    const tokenHash = await argon2.hash(tokenSecret);
+
+    const session = await database.refreshSession.create({
+      data: {
+        userId,
+        tokenHash,
+        ipAddress,
+        userAgent,
+        expiresAt: new Date(Date.now() + REFRESH_SESSION_SECONDS * 1000),
       },
     });
 
-    if (!user) {
-      throw new UnauthorizedException('Session is no longer valid');
-    }
-    return user;
+    return `${session.id}.${tokenSecret}`;
   }
 
-  async hashPassword(password: string) {
-    const salt = randomBytes(16).toString('hex');
-    const hash = await deriveKey(password, salt);
-    return `scrypt$${salt}$${hash.toString('hex')}`;
-  }
-
-  async verifyPassword(password: string, stored: string) {
-    const [algorithm, salt, hashHex] = stored.split('$');
-    if (algorithm !== 'scrypt' || !salt || !hashHex) return false;
-    const expected = Buffer.from(hashHex, 'hex');
-    const actual = await deriveKey(password, salt);
-    return (
-      expected.length === actual.length && timingSafeEqual(expected, actual)
-    );
-  }
-
-  private createSession(userId: string, email: string) {
-    const now = Math.floor(Date.now() / 1000);
-    const payload: SessionPayload = {
-      sub: userId,
-      email,
-      iat: now,
-      exp: now + SESSION_SECONDS,
-    };
-    const unsigned = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode(payload)}`;
-    return `${unsigned}.${this.sign(unsigned)}`;
-  }
-
-  private verifySession(token: string) {
-    const [header, payload, signature] = token.split('.');
-    if (!header || !payload || !signature) {
-      throw new UnauthorizedException('Session is invalid');
-    }
-
-    const unsigned = `${header}.${payload}`;
-    const expected = Buffer.from(this.sign(unsigned));
-    const actual = Buffer.from(signature);
-    if (
-      expected.length !== actual.length ||
-      !timingSafeEqual(expected, actual)
-    ) {
-      throw new UnauthorizedException('Session is invalid');
-    }
-
-    try {
-      const parsed = JSON.parse(
-        Buffer.from(payload, 'base64url').toString('utf8'),
-      ) as SessionPayload;
-      if (!parsed.sub || parsed.exp <= Math.floor(Date.now() / 1000)) {
-        throw new Error('expired');
-      }
-      return parsed;
-    } catch {
-      throw new UnauthorizedException('Session has expired');
-    }
-  }
-
-  private sign(value: string) {
-    const secret = process.env.JWT_ACCESS_SECRET;
-    if (!secret || secret.length < 32) {
-      throw new Error('JWT_ACCESS_SECRET must contain at least 32 characters');
-    }
-    return createHmac('sha256', secret).update(value).digest('base64url');
+  private async hashToken(token: string) {
+    return argon2.hash(token);
   }
 }

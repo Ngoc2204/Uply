@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { LanguageProvider } from "@/lib/language-context";
+import { WorkspaceProvider } from "@/lib/workspace-context";
 import { translations } from "@/lib/translations";
 
 export const metadata: Metadata = {
@@ -17,7 +18,9 @@ export default function RootLayout({
   return (
     <html lang="vi" suppressHydrationWarning>
       <body>
-        <LanguageProvider initialLang="vi">{children}</LanguageProvider>
+        <LanguageProvider initialLang="vi">
+          <WorkspaceProvider>{children}</WorkspaceProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

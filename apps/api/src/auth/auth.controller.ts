@@ -6,13 +6,16 @@ import {
   Post,
   Req,
   Res,
+  UseGuards,
+  UnauthorizedException,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto, RegisterDto } from './auth.dto';
+import { JwtAuthGuard } from './jwt-auth.guard';
 
-const SESSION_COOKIE = 'uply_session';
-const SESSION_MAX_AGE = 1000 * 60 * 60 * 24 * 7;
+const REFRESH_COOKIE = 'uply_refresh';
+const REFRESH_MAX_AGE = 1000 * 60 * 60 * 24 * 7;
 
 function readCookie(request: Request, name: string) {
   const cookies = request.headers.cookie?.split(';') ?? [];
@@ -30,33 +33,59 @@ export class AuthController {
   @Post('register')
   async register(
     @Body() input: RegisterDto,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.auth.register(input);
-    this.setSessionCookie(response, result.token);
-    return { user: result.user };
+    const result = await this.auth.register(input, request.ip, request.headers['user-agent']);
+    this.setRefreshCookie(response, result.refreshToken);
+    return { user: result.user, accessToken: result.accessToken };
   }
 
   @Post('login')
   @HttpCode(200)
   async login(
     @Body() input: LoginDto,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.auth.login(input);
-    this.setSessionCookie(response, result.token);
-    return { user: result.user };
+    const result = await this.auth.login(input, request.ip, request.headers['user-agent']);
+    this.setRefreshCookie(response, result.refreshToken);
+    return { user: result.user, accessToken: result.accessToken };
   }
 
+  @Post('refresh')
+  @HttpCode(200)
+  async refresh(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const token = readCookie(request, REFRESH_COOKIE);
+    if (!token) {
+      throw new UnauthorizedException('Refresh token missing');
+    }
+    const result = await this.auth.refresh(token, request.ip, request.headers['user-agent']);
+    this.setRefreshCookie(response, result.refreshToken);
+    return { accessToken: result.accessToken };
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get('me')
   me(@Req() request: Request) {
-    return this.auth.getSessionUser(readCookie(request, SESSION_COOKIE));
+    // request.user is populated by JwtStrategy
+    return request.user;
   }
 
   @Post('logout')
   @HttpCode(204)
-  logout(@Res({ passthrough: true }) response: Response) {
-    response.clearCookie(SESSION_COOKIE, {
+  async logout(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response
+  ) {
+    const token = readCookie(request, REFRESH_COOKIE);
+    if (token) {
+      await this.auth.logout(token);
+    }
+    response.clearCookie(REFRESH_COOKIE, {
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.COOKIE_SECURE === 'true',
@@ -64,13 +93,13 @@ export class AuthController {
     });
   }
 
-  private setSessionCookie(response: Response, token: string) {
-    response.cookie(SESSION_COOKIE, token, {
+  private setRefreshCookie(response: Response, token: string) {
+    response.cookie(REFRESH_COOKIE, token, {
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.COOKIE_SECURE === 'true',
       path: '/',
-      maxAge: SESSION_MAX_AGE,
+      maxAge: REFRESH_MAX_AGE,
     });
   }
 }
