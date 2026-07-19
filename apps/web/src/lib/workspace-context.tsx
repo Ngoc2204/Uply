@@ -35,8 +35,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     // Fetch workspaces from API
     async function fetchWorkspaces() {
       try {
+        const token = localStorage.getItem("uply_access_token");
         const response = await fetch("/api/v1/workspaces", {
           credentials: "include",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (response.ok) {
           const data = await response.json();

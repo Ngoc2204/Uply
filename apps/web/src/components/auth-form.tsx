@@ -43,9 +43,12 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result = (await response.json().catch(() => null)) as unknown;
+      const result = (await response.json().catch(() => null)) as any;
       if (!response.ok) {
         throw new Error(getErrorMessage(result, lang));
+      }
+      if (result?.accessToken) {
+        localStorage.setItem("uply_access_token", result.accessToken);
       }
       window.location.assign("/dashboard");
     } catch (caught) {

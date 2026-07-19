@@ -31,7 +31,11 @@ export function DashboardClient() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/v1/auth/me", { credentials: "include" })
+    const token = localStorage.getItem("uply_access_token");
+    fetch("/api/v1/auth/me", {
+      credentials: "include",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
       .then(async (response) => {
         if (response.status === 401) {
           window.location.replace("/login");
@@ -69,6 +73,7 @@ export function DashboardClient() {
       method: "POST",
       credentials: "include",
     });
+    localStorage.removeItem("uply_access_token");
     window.location.assign("/");
   }
 
