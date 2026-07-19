@@ -85,6 +85,18 @@ export function DashboardClient() {
 
   const membership = user?.memberships[0];
   const firstName = user?.displayName.split(" ")[0] ?? "User";
+  const authFeatures =
+    lang === "en"
+      ? [
+          "User record in PostgreSQL",
+          "Owner role in workspace",
+          "Signed HttpOnly session",
+        ]
+      : [
+          "Bản ghi người dùng trong PostgreSQL",
+          "Quyền owner trong workspace",
+          "Phiên HttpOnly đã ký",
+        ];
 
   return (
     <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#0d110e] text-cloud">
@@ -192,11 +204,9 @@ export function DashboardClient() {
                   {t("dashboardAdditional.fullAuthFlow")}
                 </h2>
                 <ul className="mt-7 space-y-3 text-sm text-ink/60">
-                  {t("dashboardAdditional.authFeatures").map(
-                    (feature: string) => (
-                      <li key={feature}>{feature}</li>
-                    )
-                  )}
+                  {authFeatures.map((feature) => (
+                    <li key={feature}>{feature}</li>
+                  ))}
                 </ul>
                 <Link
                   href="/"

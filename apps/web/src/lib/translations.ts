@@ -272,7 +272,7 @@ export const translations = {
   },
 } as const;
 
-export function t(lang: Lang, path: string): string | string[] {
+export function t(lang: Lang, path: string): string {
   const keys = path.split(".");
   let current: unknown = translations[lang];
 
@@ -285,5 +285,5 @@ export function t(lang: Lang, path: string): string | string[] {
     }
   }
 
-  return current as string | string[];
+  return typeof current === "string" ? current : path;
 }
