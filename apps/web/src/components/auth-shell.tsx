@@ -1,11 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import { Activity, Check } from "lucide-react";
-
-const benefits = [
-  "A private workspace created automatically",
-  "Secure HttpOnly session cookies",
-  "Your first monitor is the next step",
-];
+import { useLanguage } from "@/lib/language-context";
 
 export function AuthShell({
   children,
@@ -16,6 +13,21 @@ export function AuthShell({
   title: string;
   copy: string;
 }) {
+  const { lang } = useLanguage();
+
+  const benefits =
+    lang === "en"
+      ? [
+          "Private workspace created automatically",
+          "Secure HttpOnly session cookies",
+          "Next step: add your first monitor",
+        ]
+      : [
+          "Workspace riêng tư được tạo tự động",
+          "Cookie phiên HttpOnly an toàn",
+          "Bước tiếp theo là thêm monitor đầu tiên",
+        ];
+
   return (
     <main className="grid min-h-screen w-full max-w-full overflow-x-hidden bg-ink text-cloud lg:grid-cols-[.92fr_1.08fr]">
       <section className="relative hidden overflow-hidden border-r border-white/8 p-10 lg:flex lg:flex-col lg:justify-between">
@@ -30,9 +42,13 @@ export function AuthShell({
           Uply
         </Link>
         <div className="relative max-w-xl">
-          <p className="text-sm font-medium text-mint">Start with clarity</p>
+          <p className="text-sm font-medium text-mint">
+            {lang === "en" ? "Start with clarity" : "Bắt đầu thật rõ ràng"}
+          </p>
           <h1 className="mt-5 text-[clamp(3.5rem,6vw,6.7rem)] font-bold leading-[.9] tracking-[-0.065em] text-white">
-            Know what is online. Know what is not.
+            {lang === "en"
+              ? "Know which services run. Know which ones fail."
+              : "Biết dịch vụ nào đang hoạt động. Biết dịch vụ nào đang lỗi."}
           </h1>
           <div className="mt-9 space-y-3">
             {benefits.map((benefit) => (
@@ -49,7 +65,7 @@ export function AuthShell({
           </div>
         </div>
         <p className="relative text-xs text-white/25">
-          Uply monitoring platform
+          {lang === "en" ? "Uply Monitoring Platform" : "Nền tảng giám sát Uply"}
         </p>
       </section>
 
@@ -64,7 +80,9 @@ export function AuthShell({
             </span>
             Uply
           </Link>
-          <p className="text-sm font-medium text-mint">Welcome to Uply</p>
+          <p className="text-sm font-medium text-mint">
+            {lang === "en" ? "Welcome to Uply" : "Chào mừng đến với Uply"}
+          </p>
           <h2 className="mt-3 text-4xl font-bold tracking-[-0.045em] text-white sm:text-5xl">
             {title}
           </h2>

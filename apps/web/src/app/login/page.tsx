@@ -1,14 +1,24 @@
-import type { Metadata } from "next";
+"use client";
+
 import { AuthForm } from "@/components/auth-form";
 import { AuthShell } from "@/components/auth-shell";
-
-export const metadata: Metadata = { title: "Log in" };
+import { useLanguage } from "@/lib/language-context";
 
 export default function LoginPage() {
+  const { lang } = useLanguage();
+
   return (
     <AuthShell
-      title="Log in to your workspace."
-      copy="Continue where you left off and see the latest state of every monitor."
+      title={
+        lang === "en"
+          ? "Sign in to your workspace."
+          : "Đăng nhập vào workspace của bạn."
+      }
+      copy={
+        lang === "en"
+          ? "Continue your work and see the latest status of each monitor."
+          : "Tiếp tục công việc và xem trạng thái mới nhất của từng monitor."
+      }
     >
       <AuthForm mode="login" />
     </AuthShell>

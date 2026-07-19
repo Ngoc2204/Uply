@@ -3,18 +3,22 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { useLanguage } from "@/lib/language-context";
 
 type AuthMode = "login" | "register";
 
-function getErrorMessage(value: unknown) {
+function getErrorMessage(value: unknown, lang: "en" | "vi") {
   if (value && typeof value === "object" && "message" in value) {
     const message = (value as { message: unknown }).message;
     return Array.isArray(message) ? message[0] : String(message);
   }
-  return "Something went wrong. Please try again.";
+  return lang === "en"
+    ? "An error occurred. Please try again."
+    : "Đã có lỗi xảy ra. Vui lòng thử lại.";
 }
 
 export function AuthForm({ mode }: { mode: AuthMode }) {
+  const { lang, t } = useLanguage();
   const isRegister = mode === "register";
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -41,14 +45,14 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
       });
       const result = (await response.json().catch(() => null)) as unknown;
       if (!response.ok) {
-        throw new Error(getErrorMessage(result));
+        throw new Error(getErrorMessage(result, lang));
       }
       window.location.assign("/dashboard");
     } catch (caught) {
       setError(
         caught instanceof Error
           ? caught.message
-          : "Something went wrong. Please try again.",
+          : getErrorMessage(null, lang),
       );
       setIsSubmitting(false);
     }
@@ -59,7 +63,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
       {isRegister && (
         <label className="block">
           <span className="mb-2 block text-sm font-medium text-white/65">
-            Your name
+            {t("auth.displayName")}
           </span>
           <input
             name="displayName"
@@ -67,14 +71,14 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             minLength={2}
             maxLength={50}
             required
-            placeholder="Alex Morgan"
+            placeholder={t("auth.displayNamePlaceholder")}
             className="w-full rounded-xl border border-white/10 bg-white/[0.045] px-4 py-3.5 text-white outline-none transition-colors placeholder:text-white/22 focus:border-mint/55"
           />
         </label>
       )}
       <label className="block">
         <span className="mb-2 block text-sm font-medium text-white/65">
-          Email address
+          {t("auth.email")}
         </span>
         <input
           type="email"
@@ -82,13 +86,13 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           autoComplete="email"
           maxLength={254}
           required
-          placeholder="you@example.com"
+          placeholder={t("auth.emailPlaceholder")}
           className="w-full rounded-xl border border-white/10 bg-white/[0.045] px-4 py-3.5 text-white outline-none transition-colors placeholder:text-white/22 focus:border-mint/55"
         />
       </label>
       <label className="block">
         <span className="mb-2 block text-sm font-medium text-white/65">
-          Password
+          {t("auth.password")}
         </span>
         <span className="relative block">
           <input
@@ -98,13 +102,21 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             minLength={8}
             maxLength={72}
             required
-            placeholder={isRegister ? "At least 8 characters" : "Your password"}
+            placeholder={t("auth.passwordPlaceholder")}
             className="w-full rounded-xl border border-white/10 bg-white/[0.045] px-4 py-3.5 pr-12 text-white outline-none transition-colors placeholder:text-white/22 focus:border-mint/55"
           />
           <button
             type="button"
             onClick={() => setShowPassword((value) => !value)}
-            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-label={
+              lang === "en"
+                ? showPassword
+                  ? "Hide password"
+                  : "Show password"
+                : showPassword
+                  ? "Ẩn mật khẩu"
+                  : "Hiện mật khẩu"
+            }
             className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-white/35 transition-colors hover:bg-white/8 hover:text-white"
           >
             {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -129,23 +141,23 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         {isSubmitting ? (
           <>
             <LoaderCircle size={17} className="animate-spin" />
-            Please wait
+            {lang === "en" ? "Please wait" : "Vui lòng chờ"}
           </>
         ) : (
           <>
-            {isRegister ? "Create account" : "Log in"}
+            {isRegister ? t("auth.register") : t("auth.login")}
             <ArrowRight size={17} />
           </>
         )}
       </button>
 
       <p className="pt-2 text-center text-sm text-white/40">
-        {isRegister ? "Already have an account?" : "New to Uply?"}{" "}
+        {isRegister ? t("auth.haveAccount") : t("auth.noAccount")}{" "}
         <Link
           href={isRegister ? "/login" : "/register"}
           className="font-semibold text-white underline decoration-white/25 underline-offset-4 hover:decoration-white"
         >
-          {isRegister ? "Log in" : "Create an account"}
+          {isRegister ? t("auth.login") : t("auth.register")}
         </Link>
       </p>
     </form>

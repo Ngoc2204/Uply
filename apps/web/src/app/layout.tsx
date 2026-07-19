@@ -1,21 +1,24 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { LanguageProvider } from "@/lib/language-context";
+import { translations } from "@/lib/translations";
 
 export const metadata: Metadata = {
   title: {
-    default: "Uply — Website & API Monitoring",
+    default: translations.vi.pageTitle,
     template: "%s · Uply",
   },
-  description:
-    "Monitor every client website, detect incidents, and communicate recovery from one focused workspace.",
+  description: translations.vi.pageDescription,
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang="vi" suppressHydrationWarning>
+      <body>
+        <LanguageProvider initialLang="vi">{children}</LanguageProvider>
+      </body>
     </html>
   );
 }

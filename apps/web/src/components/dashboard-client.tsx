@@ -10,6 +10,8 @@ import {
   LogOut,
   Plus,
 } from "lucide-react";
+import { useLanguage } from "@/lib/language-context";
+import { LanguageSwitcher } from "./language-switcher";
 
 type SessionUser = {
   id: string;
@@ -23,6 +25,7 @@ type SessionUser = {
 };
 
 export function DashboardClient() {
+  const { lang, t } = useLanguage();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [error, setError] = useState("");
 
@@ -34,7 +37,12 @@ export function DashboardClient() {
           window.location.replace("/login");
           return null;
         }
-        if (!response.ok) throw new Error("Could not load your workspace");
+        if (!response.ok)
+          throw new Error(
+            lang === "en"
+              ? "Unable to load your workspace"
+              : "Không thể tải workspace của bạn"
+          );
         return (await response.json()) as SessionUser;
       })
       .then((result) => {
@@ -45,14 +53,16 @@ export function DashboardClient() {
           setError(
             caught instanceof Error
               ? caught.message
-              : "Could not load dashboard",
+              : lang === "en"
+                ? "Unable to load dashboard"
+                : "Không thể tải dashboard"
           );
         }
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [lang]);
 
   async function logout() {
     await fetch("/api/v1/auth/logout", {
@@ -67,13 +77,14 @@ export function DashboardClient() {
       <main className="grid min-h-screen place-items-center bg-ink text-cloud">
         <div className="flex items-center gap-3 text-sm text-white/45">
           <LoaderCircle size={18} className="animate-spin text-mint" />
-          Loading your workspace
+          {t("dashboardAdditional.loadingWorkspace")}
         </div>
       </main>
     );
   }
 
   const membership = user?.memberships[0];
+  const firstName = user?.displayName.split(" ")[0] ?? "User";
 
   return (
     <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#0d110e] text-cloud">
@@ -89,6 +100,7 @@ export function DashboardClient() {
             Uply
           </Link>
           <div className="flex items-center gap-3">
+            <LanguageSwitcher />
             {user && (
               <div className="hidden text-right sm:block">
                 <p className="text-sm font-semibold text-white">
@@ -101,7 +113,7 @@ export function DashboardClient() {
               type="button"
               onClick={logout}
               className="grid size-9 place-items-center rounded-full border border-white/10 text-white/50 transition-colors hover:bg-white/8 hover:text-white"
-              aria-label="Log out"
+              aria-label={t("common.logout")}
             >
               <LogOut size={16} />
             </button>
@@ -119,13 +131,16 @@ export function DashboardClient() {
             <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
               <div>
                 <p className="text-sm font-medium text-mint">
-                  {membership?.workspace.name ?? "Your workspace"}
+                  {membership?.workspace.name ??
+                    (lang === "en" ? "Your Workspace" : "Workspace của bạn")}
                 </p>
                 <h1 className="mt-2 text-4xl font-bold tracking-[-0.045em] text-white md:text-5xl">
-                  Good to see you, {user?.displayName.split(" ")[0]}.
+                  {lang === "en"
+                    ? `Great to see you again, ${firstName}.`
+                    : `Rất vui được gặp lại, ${firstName}.`}
                 </h1>
                 <p className="mt-3 text-sm text-white/40">
-                  Your account and secure session are working.
+                  {t("dashboardAdditional.accountSecure")}
                 </p>
               </div>
               <span className="w-fit rounded-full border border-white/10 px-3 py-1.5 text-xs font-semibold text-white/45">
@@ -139,10 +154,12 @@ export function DashboardClient() {
                   <div>
                     <p className="font-bold text-white">Monitors</p>
                     <p className="mt-1 text-sm text-white/35">
-                      Websites and APIs in this workspace
+                      {t("dashboardAdditional.monitorsDescription")}
                     </p>
                   </div>
-                  <span className="text-sm text-white/30">0 total</span>
+                  <span className="text-sm text-white/30">
+                    {t("dashboardAdditional.total")} 0
+                  </span>
                 </div>
                 <div className="mt-8 grid min-h-64 place-items-center rounded-2xl border border-dashed border-white/12 bg-black/10 px-5 text-center">
                   <div className="max-w-sm">
@@ -150,11 +167,10 @@ export function DashboardClient() {
                       <Globe2 size={21} />
                     </span>
                     <h2 className="mt-4 text-xl font-bold text-white">
-                      No monitors yet
+                      {t("dashboardAdditional.noMonitors")}
                     </h2>
                     <p className="mt-2 text-sm leading-6 text-white/38">
-                      Authentication is live. Creating and scheduling a real
-                      monitor is the next product milestone.
+                      {t("dashboardAdditional.setupDescription")}
                     </p>
                     <button
                       type="button"
@@ -162,27 +178,31 @@ export function DashboardClient() {
                       className="mt-5 inline-flex cursor-not-allowed items-center gap-2 rounded-full bg-white/8 px-4 py-2.5 text-sm font-semibold text-white/35"
                     >
                       <Plus size={15} />
-                      Add monitor soon
+                      {t("dashboardAdditional.addMonitorButton")}
                     </button>
                   </div>
                 </div>
               </div>
 
               <aside className="rounded-[1.5rem] bg-mint p-6 text-ink md:p-8">
-                <p className="text-sm font-bold">Account verified</p>
+                <p className="text-sm font-bold">
+                  {t("dashboardAdditional.accountVerified")}
+                </p>
                 <h2 className="mt-5 text-3xl font-bold leading-[1.02] tracking-[-0.045em]">
-                  Your full authentication flow is ready.
+                  {t("dashboardAdditional.fullAuthFlow")}
                 </h2>
                 <ul className="mt-7 space-y-3 text-sm text-ink/60">
-                  <li>PostgreSQL user record</li>
-                  <li>Owner workspace membership</li>
-                  <li>Signed HttpOnly session</li>
+                  {t("dashboardAdditional.authFeatures").map(
+                    (feature: string) => (
+                      <li key={feature}>{feature}</li>
+                    )
+                  )}
                 </ul>
                 <Link
                   href="/"
                   className="mt-8 inline-flex items-center gap-2 font-bold text-ink"
                 >
-                  Back to homepage <ArrowRight size={16} />
+                  {t("dashboardAdditional.backHome")} <ArrowRight size={16} />
                 </Link>
               </aside>
             </section>

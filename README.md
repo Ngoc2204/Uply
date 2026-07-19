@@ -90,4 +90,22 @@ curl --fail http://127.0.0.1/
 docker compose --env-file .env.production -f docker-compose.prod.yml ps
 ```
 
+### One-command production deploy
+
+If this repository exists on the server (for example `/opt/uply`), use:
+
+```bash
+cd /opt/uply
+chmod +x deploy/deploy.sh
+bash deploy/deploy.sh
+```
+
+The script will:
+
+- Pull latest code from `origin/main`
+- Build the production image
+- Run database migrations
+- Start and update all services
+- Print final container status
+
 When a domain is available, replace `:80` in `deploy/Caddyfile` with the domain and set `WEB_ORIGIN` to its HTTPS URL. Caddy will then manage TLS automatically.
