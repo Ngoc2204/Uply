@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Req, UseGuards } from '@nestjs/common';
-import { Request } from 'express';
+import type { Request } from 'express';
 import { WorkspacesService } from './workspaces.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { WorkspaceRbacGuard } from './workspace-rbac.guard';

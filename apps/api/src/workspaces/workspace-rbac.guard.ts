@@ -1,6 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { DatabaseService } from '../database.service';
-import { Request } from 'express';
+import type { Request } from 'express';
 
 @Injectable()
 export class WorkspaceRbacGuard implements CanActivate {
@@ -9,7 +9,7 @@ export class WorkspaceRbacGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
     const user: any = request.user;
-    const workspaceId = request.params.workspaceId;
+    const workspaceId = request.params.workspaceId as string;
 
     if (!user || !user.id) {
       throw new ForbiddenException('User not authenticated');
@@ -19,7 +19,8 @@ export class WorkspaceRbacGuard implements CanActivate {
       return true; // No workspaceId in params, bypass
     }
 
-    const membership = await this.database.getClient().workspaceMember.findUnique({
+    const client = await this.database.getClient();
+    const membership = await client.workspaceMember.findUnique({
       where: {
         workspaceId_userId: {
           workspaceId,
