@@ -1,6 +1,7 @@
 import { Processor, WorkerHost, InjectQueue } from '@nestjs/bullmq';
 import { Job, Queue } from 'bullmq';
 import { Injectable, Logger } from '@nestjs/common';
+import type { Prisma } from '@uply/database';
 import { DatabaseService } from '../database.service';
 import { SsrfService } from './ssrf.service';
 
@@ -9,6 +10,11 @@ interface CheckJobData {
   workspaceId: string;
   scheduledAt: string;
 }
+
+type TxClient = Omit<
+  Prisma.TransactionClient,
+  '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'
+>;
 
 @Processor('monitor-checks')
 @Injectable()
@@ -131,7 +137,7 @@ export class CheckProcessor extends WorkerHost {
     }> = [];
 
     // Save check and update monitor state in a transaction
-    await db.$transaction(async (tx) => {
+    await db.$transaction(async (tx: TxClient) => {
       await tx.monitorCheck.create({
         data: {
           monitorId,

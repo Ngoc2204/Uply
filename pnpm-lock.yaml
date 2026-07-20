@@ -211,6 +211,9 @@ importers:
       '@types/nodemailer':
         specifier: ^8.0.1
         version: 8.0.1
+      '@uply/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       bullmq:
         specifier: ^5.80.9
         version: 5.80.9

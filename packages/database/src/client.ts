@@ -1,5 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "./generated/client/client.js";
+import { PrismaClient, Prisma } from "./generated/client/client.js";
+
+export { Prisma };
 
 export function createPrismaClient(
   connectionString = process.env.DATABASE_URL,
