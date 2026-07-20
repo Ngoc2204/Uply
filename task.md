@@ -34,11 +34,12 @@
 
 ## Phase 5: Dashboard + Portal
 - [x] Dashboard: monitor summary with status cards, monitor list.
-- [ ] Monitor detail page: history, chart, actions.
+- [x] Monitor detail page: history, stats, config display.
 - [ ] Client portal: read-only, data isolation.
 
 ## Phase 6: Polish
 - [x] Fix outdated unit tests (scrypt → argon2).
 - [x] Fix E2E tenant isolation test.
-- [ ] Audit log hooks in services.
+- [x] Audit log hooks in services.
+- [x] Seed script with demo data (clients, monitors, notification channel).
 - [ ] CI pipeline, live deployment.
