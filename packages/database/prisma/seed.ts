@@ -1,16 +1,18 @@
 import { PrismaClient } from '../src/generated/client/index.js';
-
+import * as argon2 from 'argon2';
 
 const prisma = new PrismaClient();
+const DEMO_PASSWORD = 'password123';
 
 async function main() {
   console.log('Start seeding...');
-  
-  // Seed User with argon2 hash of 'password123'
-  const passwordHash = '$argon2id$v=19$m=65536,t=3,p=4$pct7jLlg1u1ThD/QoppToQ$VqR/WG+JnIgBS68uX0WKZOLr8q2GrmDT8G025AB0+yI';
+
+  const passwordHash = await argon2.hash(DEMO_PASSWORD);
+
+  // Seed User
   const user = await prisma.user.upsert({
     where: { email: 'demo@uply.test' },
-    update: {},
+    update: { passwordHash },
     create: {
       email: 'demo@uply.test',
       passwordHash,
@@ -147,13 +149,12 @@ async function main() {
   });
 
   // Seed a portal demo user (client-only account)
-  const portalPasswordHash = '$argon2id$v=19$m=65536,t=3,p=4$pct7jLlg1u1ThD/QoppToQ$VqR/WG+JnIgBS68uX0WKZOLr8q2GrmDT8G025AB0+yI';
   const portalUser = await prisma.user.upsert({
     where: { email: 'client@acme.test' },
-    update: {},
+    update: { passwordHash },
     create: {
       email: 'client@acme.test',
-      passwordHash: portalPasswordHash,
+      passwordHash,
       displayName: 'Acme Client User',
     },
   });
