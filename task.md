@@ -9,3 +9,36 @@
 - [x] Implement `GET /workspaces` (list user's workspaces).
 - [x] Implement `GET /workspaces/:workspaceId` (details).
 - [x] Implement RBAC Guard (`WorkspaceRbacGuard`) to ensure user is part of the workspace.
+
+## Phase 2: Data Model + CRUD
+- [x] Add Client, ClientUser, Monitor, MonitorCheck, Incident, NotificationChannel, NotificationDelivery, AuditLog to Prisma schema.
+- [x] Run migration (manual SQL created, needs DB to apply).
+- [x] Create `clients` module: CRUD, search, pagination, archive.
+- [x] Create `monitors` module: CRUD, pause/resume/check now, state machine.
+- [x] Create `incidents` module: timeline, acknowledge, resolve.
+- [x] Create `notification-channels` module: CRUD email channels.
+- [x] Create `audit-logs` module: read-only list with filters.
+
+## Phase 3: Monitoring Engine
+- [x] Set up BullMQ in worker (`@nestjs/bullmq`, Redis connection).
+- [x] Build dispatcher: find due monitors, claim, enqueue.
+- [x] Build HTTP worker: validate URL (SSRF), send request, save MonitorCheck.
+- [x] Implement monitor state machine (PENDING→UP→UNSTABLE→DOWN, PAUSED).
+- [x] Implement incident lifecycle (open after 3 failures, resolve after 2 successes).
+
+## Phase 4: Notification
+- [x] Implement email notification (SMTP/Mailpit via nodemailer).
+- [x] MONITOR_DOWN and MONITOR_RECOVERED events.
+- [x] Retry with backoff (BullMQ), deduplication.
+- [x] Notification worker via notifications queue.
+
+## Phase 5: Dashboard + Portal
+- [x] Dashboard: monitor summary with status cards, monitor list.
+- [ ] Monitor detail page: history, chart, actions.
+- [ ] Client portal: read-only, data isolation.
+
+## Phase 6: Polish
+- [x] Fix outdated unit tests (scrypt → argon2).
+- [x] Fix E2E tenant isolation test.
+- [ ] Audit log hooks in services.
+- [ ] CI pipeline, live deployment.

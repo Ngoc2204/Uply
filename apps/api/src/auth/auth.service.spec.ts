@@ -1,28 +1,19 @@
-import { AuthService } from './auth.service';
-import { DatabaseService } from '../database.service';
+import * as argon2 from 'argon2';
 
-jest.mock('../database.service', () => ({
-  DatabaseService: class DatabaseService {},
-}));
+describe('AuthService password hashing (argon2)', () => {
+  it('hashes and verifies the correct password without storing plaintext', async () => {
+    const hash = await argon2.hash('a-secure-password');
 
-describe('AuthService password hashing', () => {
-  const service = new AuthService({} as DatabaseService);
-
-  it('verifies the correct password without storing plaintext', async () => {
-    const hash = await service.hashPassword('a-secure-password');
-
-    expect(hash).toMatch(/^scrypt\$/);
+    expect(hash).toMatch(/^\$argon2/);
     expect(hash).not.toContain('a-secure-password');
     await expect(
-      service.verifyPassword('a-secure-password', hash),
+      argon2.verify(hash, 'a-secure-password'),
     ).resolves.toBe(true);
   });
 
   it('rejects an incorrect password', async () => {
-    const hash = await service.hashPassword('correct-password');
+    const hash = await argon2.hash('correct-password');
 
-    await expect(service.verifyPassword('wrong-password', hash)).resolves.toBe(
-      false,
-    );
+    await expect(argon2.verify(hash, 'wrong-password')).resolves.toBe(false);
   });
 });

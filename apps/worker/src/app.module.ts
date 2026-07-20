@@ -1,8 +1,18 @@
 import { Module } from '@nestjs/common';
+import { BullModule } from '@nestjs/bullmq';
 import { AppService } from './app.service';
+import { MonitoringModule } from './monitoring/monitoring.module';
 
 @Module({
-  imports: [],
+  imports: [
+    BullModule.forRoot({
+      connection: {
+        host: process.env.REDIS_HOST ?? 'localhost',
+        port: parseInt(process.env.REDIS_PORT ?? '6379', 10),
+      },
+    }),
+    MonitoringModule,
+  ],
   providers: [AppService],
 })
 export class AppModule {}

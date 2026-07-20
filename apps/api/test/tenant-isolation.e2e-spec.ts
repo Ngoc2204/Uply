@@ -30,8 +30,8 @@ describe('Tenant Isolation (e2e)', () => {
       .send({ email: 'user_b@uply.test', password: 'password123', displayName: 'User B' });
 
     // 2. Extract tokens
-    const tokenA = userA.body.token;
-    const tokenB = userB.body.token;
+    const tokenA = userA.body.accessToken;
+    const tokenB = userB.body.accessToken;
 
     // 3. Get workspaces for User B
     const workspacesResponse = await request(app.getHttpServer())

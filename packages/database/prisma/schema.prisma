@@ -14,12 +14,38 @@ enum WorkspaceRole {
   VIEWER
 }
 
+enum ClientStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum MonitorStatus {
+  PENDING
+  UP
+  UNSTABLE
+  DOWN
+  PAUSED
+}
+
+enum IncidentStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
 model User {
   id           String            @id @default(cuid())
   email        String            @unique
   passwordHash String
   displayName  String
   memberships  WorkspaceMember[]
+  clientUsers  ClientUser[]
   sessions     RefreshSession[]
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
@@ -31,6 +57,9 @@ model Workspace {
   slug      String            @unique
   timezone  String            @default("UTC")
   members   WorkspaceMember[]
+  clients   Client[]
+  notificationChannels NotificationChannel[]
+  auditLogs AuditLog[]
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 }
@@ -60,4 +89,142 @@ model RefreshSession {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+
+model Client {
+  id          String       @id @default(cuid())
+  workspaceId String
+  name        String
+  slug        String
+  contact     String?
+  notes       String?
+  status      ClientStatus @default(ACTIVE)
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  users       ClientUser[]
+  monitors    Monitor[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId])
+}
+
+model ClientUser {
+  id        String   @id @default(cuid())
+  clientId  String
+  userId    String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([clientId, userId])
+}
+
+model Monitor {
+  id                   String        @id @default(cuid())
+  workspaceId          String
+  clientId             String
+  name                 String
+  url                  String
+  method               String        @default("GET")
+  expectedStatusCode   Int           @default(200)
+  expectedKeyword      String?
+  intervalSeconds      Int           @default(300)
+  timeoutMs            Int           @default(10000)
+  failureThreshold     Int           @default(3)
+  recoveryThreshold    Int           @default(2)
+  status               MonitorStatus @default(PENDING)
+  consecutiveFailures  Int           @default(0)
+  consecutiveSuccesses Int           @default(0)
+  lastCheckedAt        DateTime?
+  nextCheckAt          DateTime?
+  lastResponseTimeMs   Int?
+  isActive             Boolean       @default(true)
+  client               Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  checks               MonitorCheck[]
+  incidents            Incident[]
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  @@index([workspaceId, status])
+  @@index([isActive, nextCheckAt])
+  @@index([clientId])
+}
+
+model MonitorCheck {
+  id             String   @id @default(cuid())
+  monitorId      String
+  workspaceId    String
+  statusCode     Int?
+  responseTimeMs Int?
+  isSuccess      Boolean
+  errorMessage   String?
+  checkedAt      DateTime @default(now())
+  monitor        Monitor  @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@index([monitorId, checkedAt])
+  @@index([workspaceId])
+}
+
+model Incident {
+  id          String         @id @default(cuid())
+  monitorId   String
+  workspaceId String
+  status      IncidentStatus @default(OPEN)
+  resolvedAt  DateTime?
+  monitor     Monitor        @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  deliveries  NotificationDelivery[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([monitorId])
+  @@index([workspaceId])
+}
+
+model NotificationChannel {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  type        String   @default("EMAIL")
+  config      Json
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  deliveries  NotificationDelivery[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([workspaceId])
+}
+
+model NotificationDelivery {
+  id              String         @id @default(cuid())
+  channelId       String
+  incidentId      String
+  eventType       String
+  status          DeliveryStatus @default(PENDING)
+  deduplicationKey String
+  attempts        Int            @default(0)
+  lastAttemptAt   DateTime?
+  errorMessage    String?
+  channel         NotificationChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  incident        Incident            @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@unique([deduplicationKey])
+  @@index([incidentId])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  workspaceId  String
+  actorId      String?
+  action       String
+  entityType   String
+  entityId     String
+  metadata     Json?
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([entityType, entityId])
 }
