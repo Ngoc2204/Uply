@@ -5,9 +5,6 @@ import {
 } from '@nestjs/common';
 import { DatabaseService } from '../database.service';
 import type { CreateClientDto, UpdateClientDto, ListClientsQueryDto } from './clients.dto';
-import type { PrismaClient } from '@uply/database';
-
-type DatabaseClient = ReturnType<PrismaClient['$transaction']> extends Promise<infer T> ? T : PrismaClient;
 
 @Injectable()
 export class ClientsService {
