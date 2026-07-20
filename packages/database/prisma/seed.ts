@@ -146,7 +146,28 @@ async function main() {
     },
   });
 
-  console.log(`Seeded clients: ${client1.slug}, ${client2.slug}`);
+  // Seed a portal demo user (client-only account)
+  const portalPasswordHash = '$argon2id$v=19$m=65536,t=3,p=4$pct7jLlg1u1ThD/QoppToQ$VqR/WG+JnIgBS68uX0WKZOLr8q2GrmDT8G025AB0+yI';
+  const portalUser = await prisma.user.upsert({
+    where: { email: 'client@acme.test' },
+    update: {},
+    create: {
+      email: 'client@acme.test',
+      passwordHash: portalPasswordHash,
+      displayName: 'Acme Client User',
+    },
+  });
+
+  await prisma.clientUser.upsert({
+    where: { clientId_userId: { clientId: client1.id, userId: portalUser.id } },
+    update: {},
+    create: {
+      clientId: client1.id,
+      userId: portalUser.id,
+    },
+  });
+
+  console.log(`Seeded portal user: ${portalUser.email} → client: ${client1.slug}`);
   console.log('Seeding finished.');
 }
 

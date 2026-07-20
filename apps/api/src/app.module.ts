@@ -5,10 +5,11 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
 import { ClientsModule } from './clients/clients.module';
 import { MonitorsModule } from './monitors/monitors.module';
 import { AuditModule } from './audit/audit.module';
+import { PortalModule } from './portal/portal.module';
 import { DatabaseService } from './database.service';
 
 @Module({
-  imports: [AuthModule, WorkspacesModule, ClientsModule, MonitorsModule, AuditModule],
+  imports: [AuthModule, WorkspacesModule, ClientsModule, MonitorsModule, AuditModule, PortalModule],
   controllers: [AppController],
   providers: [DatabaseService],
 })
