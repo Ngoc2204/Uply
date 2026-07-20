@@ -29,7 +29,7 @@ export class AuditService {
         action: entry.action,
         entityType: entry.entityType,
         entityId: entry.entityId,
-        metadata: safeMetadata ?? undefined,
+        metadata: (safeMetadata as any) ?? undefined,
       },
     });
   }
