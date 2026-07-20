@@ -89,6 +89,77 @@ export class MonitorsService {
     return monitor;
   }
 
+  async getChecks(
+    workspaceId: string,
+    monitorId: string,
+    cursor?: string,
+    limit = 30,
+  ) {
+    const db = await this.database.getClient();
+    const monitor = await db.monitor.findFirst({
+      where: { id: monitorId, workspaceId },
+      select: { id: true },
+    });
+
+    if (!monitor) throw new NotFoundException('Monitor not found');
+
+    const take = Math.min(limit, 100);
+    const checks = await db.monitorCheck.findMany({
+      where: { monitorId },
+      orderBy: { checkedAt: 'desc' },
+      take: take + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    });
+
+    const hasMore = checks.length > take;
+    const data = hasMore ? checks.slice(0, take) : checks;
+
+    return {
+      data,
+      nextCursor: hasMore ? data[data.length - 1]?.id : null,
+    };
+  }
+
+  async getUptime(workspaceId: string, monitorId: string) {
+    const db = await this.database.getClient();
+    const monitor = await db.monitor.findFirst({
+      where: { id: monitorId, workspaceId },
+      select: { id: true },
+    });
+
+    if (!monitor) throw new NotFoundException('Monitor not found');
+
+    // Last 24h
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+    const [total, successful] = await Promise.all([
+      db.monitorCheck.count({
+        where: { monitorId, checkedAt: { gte: since } },
+      }),
+      db.monitorCheck.count({
+        where: { monitorId, checkedAt: { gte: since }, isSuccess: true },
+      }),
+    ]);
+
+    const uptime = total > 0 ? Math.round((successful / total) * 10000) / 100 : null;
+
+    // Average response time
+    const avgResult = await db.monitorCheck.aggregate({
+      where: { monitorId, checkedAt: { gte: since }, isSuccess: true },
+      _avg: { responseTimeMs: true },
+    });
+
+    return {
+      totalChecks: total,
+      successfulChecks: successful,
+      uptimePercentage: uptime,
+      averageResponseTimeMs: avgResult._avg.responseTimeMs
+        ? Math.round(avgResult._avg.responseTimeMs)
+        : null,
+      period: '24h',
+    };
+  }
+
   async update(workspaceId: string, monitorId: string, input: UpdateMonitorDto) {
     const db = await this.database.getClient();
     const monitor = await db.monitor.findFirst({

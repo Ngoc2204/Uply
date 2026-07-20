@@ -15,18 +15,32 @@ import { ClientsService } from './clients.service';
 import { CreateClientDto, UpdateClientDto, ListClientsQueryDto } from './clients.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { WorkspaceRbacGuard } from '../workspaces/workspace-rbac.guard';
+import { AuditService } from '../audit/audit.service';
 
 @UseGuards(JwtAuthGuard, WorkspaceRbacGuard)
 @Controller('workspaces/:workspaceId/clients')
 export class ClientsController {
-  constructor(private readonly clientsService: ClientsService) {}
+  constructor(
+    private readonly clientsService: ClientsService,
+    private readonly audit: AuditService,
+  ) {}
 
   @Post()
   async create(
     @Param('workspaceId') workspaceId: string,
     @Body() input: CreateClientDto,
+    @Req() request: Request,
   ) {
-    return this.clientsService.create(workspaceId, input);
+    const client = await this.clientsService.create(workspaceId, input);
+    await this.audit.log({
+      workspaceId,
+      actorId: (request.user as any)?.sub,
+      action: 'client.create',
+      entityType: 'Client',
+      entityId: client.id,
+      metadata: { name: client.name, slug: client.slug },
+    });
+    return client;
   }
 
   @Get()
@@ -50,15 +64,34 @@ export class ClientsController {
     @Param('workspaceId') workspaceId: string,
     @Param('clientId') clientId: string,
     @Body() input: UpdateClientDto,
+    @Req() request: Request,
   ) {
-    return this.clientsService.update(workspaceId, clientId, input);
+    const client = await this.clientsService.update(workspaceId, clientId, input);
+    await this.audit.log({
+      workspaceId,
+      actorId: (request.user as any)?.sub,
+      action: 'client.update',
+      entityType: 'Client',
+      entityId: clientId,
+      metadata: { changes: input },
+    });
+    return client;
   }
 
   @Delete(':clientId')
   async archive(
     @Param('workspaceId') workspaceId: string,
     @Param('clientId') clientId: string,
+    @Req() request: Request,
   ) {
-    return this.clientsService.archive(workspaceId, clientId);
+    const client = await this.clientsService.archive(workspaceId, clientId);
+    await this.audit.log({
+      workspaceId,
+      actorId: (request.user as any)?.sub,
+      action: 'client.archive',
+      entityType: 'Client',
+      entityId: clientId,
+    });
+    return client;
   }
 }

@@ -52,6 +52,101 @@ async function main() {
 
   console.log(`Seeded user: ${user.email}`);
   console.log(`Seeded workspaces: ${workspace1.slug}, ${workspace2.slug}`);
+
+  // Seed demo clients for workspace 1
+  const client1 = await prisma.client.upsert({
+    where: { workspaceId_slug: { workspaceId: workspace1.id, slug: 'acme-corp' } },
+    update: {},
+    create: {
+      workspaceId: workspace1.id,
+      name: 'Acme Corporation',
+      slug: 'acme-corp',
+      contact: 'admin@acme.test',
+      notes: 'Enterprise client with high-traffic website',
+    },
+  });
+
+  const client2 = await prisma.client.upsert({
+    where: { workspaceId_slug: { workspaceId: workspace1.id, slug: 'startup-io' } },
+    update: {},
+    create: {
+      workspaceId: workspace1.id,
+      name: 'Startup.io',
+      slug: 'startup-io',
+      contact: 'dev@startupio.test',
+    },
+  });
+
+  // Seed demo monitors for client1
+  await prisma.monitor.upsert({
+    where: { id: 'demo-monitor-homepage' },
+    update: {},
+    create: {
+      id: 'demo-monitor-homepage',
+      workspaceId: workspace1.id,
+      clientId: client1.id,
+      name: 'Acme Homepage',
+      url: 'https://example.com',
+      method: 'GET',
+      expectedStatusCode: 200,
+      intervalSeconds: 60,
+      timeoutMs: 10000,
+      status: 'UP',
+      isActive: true,
+      nextCheckAt: new Date(),
+    },
+  });
+
+  await prisma.monitor.upsert({
+    where: { id: 'demo-monitor-api' },
+    update: {},
+    create: {
+      id: 'demo-monitor-api',
+      workspaceId: workspace1.id,
+      clientId: client1.id,
+      name: 'Acme API Health',
+      url: 'https://httpstat.us/200',
+      method: 'GET',
+      expectedStatusCode: 200,
+      intervalSeconds: 300,
+      timeoutMs: 5000,
+      status: 'PENDING',
+      isActive: true,
+    },
+  });
+
+  await prisma.monitor.upsert({
+    where: { id: 'demo-monitor-startup' },
+    update: {},
+    create: {
+      id: 'demo-monitor-startup',
+      workspaceId: workspace1.id,
+      clientId: client2.id,
+      name: 'Startup Landing',
+      url: 'https://httpstat.us/503',
+      method: 'GET',
+      expectedStatusCode: 200,
+      intervalSeconds: 180,
+      timeoutMs: 10000,
+      status: 'PENDING',
+      isActive: true,
+    },
+  });
+
+  // Seed a notification channel for workspace 1
+  await prisma.notificationChannel.upsert({
+    where: { id: 'demo-email-channel' },
+    update: {},
+    create: {
+      id: 'demo-email-channel',
+      workspaceId: workspace1.id,
+      name: 'Default Email',
+      type: 'EMAIL',
+      config: { to: 'demo@uply.test' },
+    },
+  });
+
+  console.log(`Seeded clients: ${client1.slug}, ${client2.slug}`);
   console.log('Seeding finished.');
 }
 
