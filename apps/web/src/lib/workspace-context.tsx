@@ -42,9 +42,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         });
         if (response.ok) {
           const data = await response.json();
-          setWorkspaces(data);
-          if (data.length > 0) {
-            setCurrentWorkspaceState(data[0]);
+          const workspacesList = data.map((m: any) => m.workspace);
+          setWorkspaces(workspacesList);
+          if (workspacesList.length > 0) {
+            setCurrentWorkspaceState(workspacesList[0]);
           }
         }
       } catch (error) {

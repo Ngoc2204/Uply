@@ -435,7 +435,7 @@ Audit, E2E, accessibility pass, CI, deploy, README, API docs, demo video.
 
 **Exit:** đạt toàn bộ Definition of Done.
 
-Sau đó chọn tối đa 2–3 Portfolio Plus; ưu tiên SSL, maintenance, monthly report.
+Sau đó chọn tối đa 2–3 Portfolio Plus; ưu tiêndocker compose --env-file .env.production -f docker-compose.prod.yml --profile tools run --rm seed SSL, maintenance, monthly report.
 
 ## 15. Demo
 
