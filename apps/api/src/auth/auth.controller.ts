@@ -9,6 +9,8 @@ import {
   UseGuards,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto, RegisterDto } from './auth.dto';
@@ -26,10 +28,13 @@ function readCookie(request: Request, name: string) {
   return undefined;
 }
 
+@ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  @Throttle({ default: { ttl: 60000, limit: 5 } })
+  @ApiOperation({ summary: 'Register a new account' })
   @Post('register')
   async register(
     @Body() input: RegisterDto,
@@ -41,6 +46,7 @@ export class AuthController {
     return { user: result.user, accessToken: result.accessToken };
   }
 
+  @Throttle({ default: { ttl: 60000, limit: 5 } })
   @Post('login')
   @HttpCode(200)
   async login(

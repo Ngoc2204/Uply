@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
@@ -9,8 +11,19 @@ import { PortalModule } from './portal/portal.module';
 import { DatabaseService } from './database.service';
 
 @Module({
-  imports: [AuthModule, WorkspacesModule, ClientsModule, MonitorsModule, AuditModule, PortalModule],
+  imports: [
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 20 }]),
+    AuthModule,
+    WorkspacesModule,
+    ClientsModule,
+    MonitorsModule,
+    AuditModule,
+    PortalModule,
+  ],
   controllers: [AppController],
-  providers: [DatabaseService],
+  providers: [
+    DatabaseService,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class AppModule {}
