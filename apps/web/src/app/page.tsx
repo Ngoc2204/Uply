@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -25,6 +25,11 @@ export default function Home() {
   const page = useRef<HTMLElement>(null);
   const workflowSection = useRef<HTMLElement>(null);
   const { lang, t } = useLanguage();
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  useEffect(() => {
+    setIsLoggedIn(!!localStorage.getItem("uply_access_token"));
+  }, []);
 
   const signals = [
     t("home.hero.signal1"),
@@ -148,18 +153,29 @@ export default function Home() {
         </div>
         <div className="flex items-center gap-3">
           <LanguageSwitcher />
-          <Link
-            href="/login"
-            className="rounded-full px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/10"
-          >
-            {t("auth.login")}
-          </Link>
-          <Link
-            href="/register"
-            className="rounded-full bg-white px-4 py-2 text-sm font-bold text-ink transition-transform hover:scale-[1.03]"
-          >
-            {lang === "en" ? "Sign up" : "Tạo tài khoản"}
-          </Link>
+          {isLoggedIn ? (
+            <Link
+              href="/dashboard"
+              className="rounded-full bg-mint px-4 py-2 text-sm font-bold text-ink transition-transform hover:scale-[1.03]"
+            >
+              {lang === "en" ? "Dashboard" : "Bảng điều khiển"}
+            </Link>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="rounded-full px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+              >
+                {t("auth.login")}
+              </Link>
+              <Link
+                href="/register"
+                className="rounded-full bg-white px-4 py-2 text-sm font-bold text-ink transition-transform hover:scale-[1.03]"
+              >
+                {lang === "en" ? "Sign up" : "Tạo tài khoản"}
+              </Link>
+            </>
+          )}
         </div>
       </nav>
 

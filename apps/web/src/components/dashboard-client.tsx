@@ -145,7 +145,7 @@ export function DashboardClient() {
       <header className="border-b border-white/8 bg-ink/80 px-5 backdrop-blur-xl md:px-8">
         <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between">
           <Link
-            href="/"
+            href="/dashboard"
             className="flex items-center gap-2 font-bold tracking-[-0.03em] text-white"
           >
             <span className="grid size-8 place-items-center rounded-full bg-mint text-ink">

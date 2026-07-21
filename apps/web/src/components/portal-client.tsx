@@ -117,7 +117,7 @@ export function PortalClient() {
             <span className="grid size-8 place-items-center rounded-full bg-mint text-ink">
               <Activity size={16} />
             </span>
-            Uply
+            Uply Portal
           </div>
           <button
             type="button"
