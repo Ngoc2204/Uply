@@ -42,4 +42,15 @@
 - [x] Fix E2E tenant isolation test.
 - [x] Audit log hooks in services.
 - [x] Seed script with demo data (clients, monitors, notification channel, portal user).
-- [ ] CI pipeline, live deployment.
+- [x] Dashboard: Add Monitor form (client + monitor inline).
+- [x] Pause / Resume / Check Now buttons on dashboard + monitor detail.
+- [x] Fix workspace context (extract workspace from membership response).
+- [x] Fix landing page: show Dashboard button when logged in.
+- [x] Fix dashboard logo: link to /dashboard instead of /.
+- [x] Fix worker Redis auth (REDIS_PASSWORD).
+- [x] Fix BullMQ job ID format (no colons).
+- [x] Live deployment on 159.65.129.140 (Caddy + Docker Compose).
+- [ ] CI pipeline (GitHub Actions).
+
+## 🎉 MVP COMPLETE — ~95%
+Chỉ còn CI/CD pipeline là hoàn thiện Portfolio MVP.
