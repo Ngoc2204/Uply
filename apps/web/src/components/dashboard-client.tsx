@@ -12,7 +12,9 @@ import {
   LoaderCircle,
   LogOut,
   Pause,
+  Play,
   Plus,
+  RefreshCw,
   XCircle,
 } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
@@ -313,7 +315,23 @@ export function DashboardClient() {
                             </p>
                           )}
                         </Link>
-                        <div className="ml-4 flex items-center gap-3 text-right">
+                        <div className="ml-4 flex items-center gap-2 text-right">
+                          <ActionButtons
+                            workspaceId={currentWorkspace?.id ?? ""}
+                            monitor={monitor}
+                            token={localStorage.getItem("uply_access_token") ?? ""}
+                            onRefresh={() => {
+                              if (!currentWorkspace) return;
+                              const t = localStorage.getItem("uply_access_token");
+                              fetch(`/api/v1/workspaces/${currentWorkspace.id}/monitors`, {
+                                credentials: "include",
+                                headers: t ? { Authorization: `Bearer ${t}` } : {},
+                              })
+                                .then((r) => r.json())
+                                .then((d) => setMonitors(d))
+                                .catch(() => {});
+                            }}
+                          />
                           {monitor.lastResponseTimeMs != null && (
                             <span className="text-xs text-white/40">
                               {monitor.lastResponseTimeMs}ms
@@ -335,6 +353,62 @@ export function DashboardClient() {
         )}
       </div>
     </main>
+  );
+}
+
+function ActionButtons({
+  workspaceId,
+  monitor,
+  token,
+  onRefresh,
+}: {
+  workspaceId: string;
+  monitor: { id: string; status: string };
+  token: string;
+  onRefresh: () => void;
+}) {
+  async function doAction(action: string) {
+    await fetch(
+      `/api/v1/workspaces/${workspaceId}/monitors/${monitor.id}/${action}`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
+      },
+    );
+    onRefresh();
+  }
+
+  return (
+    <span className="flex items-center gap-0.5">
+      {monitor.status === "PAUSED" ? (
+        <button
+          type="button"
+          onClick={() => doAction("resume")}
+          className="grid size-7 place-items-center rounded-full text-white/30 hover:bg-white/10 hover:text-emerald-400"
+          title="Resume"
+        >
+          <Play size={13} />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => doAction("pause")}
+          className="grid size-7 place-items-center rounded-full text-white/30 hover:bg-white/10 hover:text-amber-400"
+          title="Pause"
+        >
+          <Pause size={13} />
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => doAction("check-now")}
+        className="grid size-7 place-items-center rounded-full text-white/30 hover:bg-white/10 hover:text-mint"
+        title="Check Now"
+      >
+        <RefreshCw size={12} />
+      </button>
+    </span>
   );
 }
 

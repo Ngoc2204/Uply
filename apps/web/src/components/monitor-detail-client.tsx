@@ -9,6 +9,9 @@ import {
   Clock,
   Globe2,
   LoaderCircle,
+  Pause,
+  Play,
+  RefreshCw,
   XCircle,
 } from "lucide-react";
 import { useWorkspace } from "@/lib/workspace-context";
@@ -54,6 +57,26 @@ export function MonitorDetailClient({ monitorId }: { monitorId: string }) {
   const [checks, setChecks] = useState<MonitorCheck[]>([]);
   const [uptime, setUptime] = useState<UptimeData | null>(null);
   const [loading, setLoading] = useState(true);
+
+  async function doAction(action: string) {
+    if (!currentWorkspace) return;
+    const token = localStorage.getItem("uply_access_token");
+    await fetch(
+      `/api/v1/workspaces/${currentWorkspace.id}/monitors/${monitorId}/${action}`,
+      {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: "include",
+      },
+    );
+    // Refresh data
+    const base = `/api/v1/workspaces/${currentWorkspace.id}/monitors/${monitorId}`;
+    const t = localStorage.getItem("uply_access_token");
+    fetch(base, {
+      headers: t ? { Authorization: `Bearer ${t}` } : {},
+      credentials: "include",
+    }).then((r) => r.json()).then(setMonitor);
+  }
 
   useEffect(() => {
     if (!currentWorkspace) return;
@@ -134,11 +157,40 @@ export function MonitorDetailClient({ monitorId }: { monitorId: string }) {
               </p>
             )}
           </div>
-          <span
-            className={`w-fit rounded-full px-3 py-1.5 text-sm font-semibold ${statusColors[monitor.status] ?? statusColors.PENDING}`}
-          >
-            {monitor.status}
-          </span>
+          <div className="flex items-center gap-2">
+            {monitor.status === "PAUSED" ? (
+              <button
+                type="button"
+                onClick={() => doAction("resume")}
+                className="grid size-9 place-items-center rounded-full border border-emerald-400/30 text-emerald-400 hover:bg-emerald-400/10"
+                title="Resume"
+              >
+                <Play size={15} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => doAction("pause")}
+                className="grid size-9 place-items-center rounded-full border border-amber-400/30 text-amber-400 hover:bg-amber-400/10"
+                title="Pause"
+              >
+                <Pause size={15} />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => doAction("check-now")}
+              className="grid size-9 place-items-center rounded-full border border-mint/30 text-mint hover:bg-mint/10"
+              title="Check Now"
+            >
+              <RefreshCw size={15} />
+            </button>
+            <span
+              className={`rounded-full px-3 py-1.5 text-sm font-semibold ${statusColors[monitor.status] ?? statusColors.PENDING}`}
+            >
+              {monitor.status}
+            </span>
+          </div>
         </div>
 
         {/* Stats */}
