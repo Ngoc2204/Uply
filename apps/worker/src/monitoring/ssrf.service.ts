@@ -62,8 +62,20 @@ export class SsrfService {
       throw new SsrfError(`Blocked IP range: ${ip}`);
     }
 
-    if (ip.startsWith('10.') || ip.startsWith('192.168.') || ip.startsWith('172.')) {
+    if (ip.startsWith('10.')) {
       throw new SsrfError(`Private IP blocked: ${ip}`);
+    }
+
+    if (ip.startsWith('192.168.')) {
+      throw new SsrfError(`Private IP blocked: ${ip}`);
+    }
+
+    // 172.16.0.0/12 = 172.16.0.0 - 172.31.255.255
+    if (ip.startsWith('172.')) {
+      const second = parseInt(ip.split('.')[1], 10);
+      if (second >= 16 && second <= 31) {
+        throw new SsrfError(`Private IP blocked: ${ip}`);
+      }
     }
   }
 }
