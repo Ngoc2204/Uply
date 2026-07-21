@@ -45,6 +45,7 @@ export function DashboardClient() {
   const [monitors, setMonitors] = useState<Monitor[]>([]);
   const [monitorsLoading, setMonitorsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showAddForm, setShowAddForm] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -234,7 +235,36 @@ export function DashboardClient() {
                       : "Màn hình HTTP trên các client của bạn"}
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddForm(!showAddForm)}
+                  className="rounded-full bg-mint px-4 py-2 text-sm font-bold text-ink transition-transform hover:scale-[1.03]"
+                >
+                  <Plus size={15} className="mr-1 inline" />
+                  {lang === "en" ? "Add Monitor" : "Thêm màn hình"}
+                </button>
               </div>
+
+              {showAddForm && (
+                <AddMonitorForm
+                  workspaceId={currentWorkspace?.id ?? ""}
+                  token={localStorage.getItem("uply_access_token") ?? ""}
+                  lang={lang}
+                  onSuccess={() => {
+                    setShowAddForm(false);
+                    // Refresh monitors
+                    if (!currentWorkspace) return;
+                    const t = localStorage.getItem("uply_access_token");
+                    fetch(`/api/v1/workspaces/${currentWorkspace.id}/monitors`, {
+                      credentials: "include",
+                      headers: t ? { Authorization: `Bearer ${t}` } : {},
+                    })
+                      .then((r) => r.json())
+                      .then((d) => setMonitors(d))
+                      .catch(() => {});
+                  }}
+                />
+              )}
 
               {monitorsLoading ? (
                 <div className="mt-8 flex items-center justify-center py-16">
@@ -305,5 +335,141 @@ export function DashboardClient() {
         )}
       </div>
     </main>
+  );
+}
+
+function AddMonitorForm({
+  workspaceId,
+  token,
+  lang,
+  onSuccess,
+}: {
+  workspaceId: string;
+  token: string;
+  lang: string;
+  onSuccess: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [url, setUrl] = useState("");
+  const [clientName, setClientName] = useState("");
+  const [clientSlug, setClientSlug] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name || !url || !clientName || !clientSlug) return;
+    setLoading(true);
+    setMsg("");
+
+    try {
+      // 1. Create client
+      const clientRes = await fetch(
+        `/api/v1/workspaces/${workspaceId}/clients`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          credentials: "include",
+          body: JSON.stringify({
+            name: clientName,
+            slug: clientSlug.toLowerCase().replace(/\s+/g, "-"),
+          }),
+        },
+      );
+
+      if (!clientRes.ok) {
+        const err = await clientRes.json();
+        setMsg(err.message ?? "Failed to create client");
+        setLoading(false);
+        return;
+      }
+
+      const client = await clientRes.json();
+
+      // 2. Create monitor
+      const monitorRes = await fetch(
+        `/api/v1/workspaces/${workspaceId}/clients/${client.id}/monitors`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          credentials: "include",
+          body: JSON.stringify({ name, url, intervalSeconds: 60 }),
+        },
+      );
+
+      if (!monitorRes.ok) {
+        const err = await monitorRes.json();
+        setMsg(err.message ?? "Failed to create monitor");
+        setLoading(false);
+        return;
+      }
+
+      onSuccess();
+    } catch {
+      setMsg(lang === "en" ? "Network error" : "Lỗi mạng");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="mt-4 rounded-xl border border-white/10 bg-white/[0.04] p-4"
+    >
+      <p className="mb-3 text-sm font-bold text-white">
+        {lang === "en" ? "New Monitor" : "Màn hình mới"}
+      </p>
+      <div className="grid gap-3 md:grid-cols-2">
+        <input
+          placeholder={lang === "en" ? "Client name" : "Tên client"}
+          value={clientName}
+          onChange={(e) => setClientName(e.target.value)}
+          className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white placeholder:text-white/25"
+          required
+        />
+        <input
+          placeholder={lang === "en" ? "Client slug" : "Slug client"}
+          value={clientSlug}
+          onChange={(e) => setClientSlug(e.target.value)}
+          className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white placeholder:text-white/25"
+          required
+        />
+        <input
+          placeholder={lang === "en" ? "Monitor name" : "Tên monitor"}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white placeholder:text-white/25"
+          required
+        />
+        <input
+          placeholder="https://example.com"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white placeholder:text-white/25"
+          required
+        />
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <button
+          type="submit"
+          disabled={loading}
+          className="rounded-full bg-mint px-4 py-2 text-sm font-bold text-ink disabled:opacity-50"
+        >
+          {loading
+            ? "..."
+            : lang === "en"
+              ? "Create"
+              : "Tạo"}
+        </button>
+        {msg && <span className="text-xs text-red-400">{msg}</span>}
+      </div>
+    </form>
   );
 }
