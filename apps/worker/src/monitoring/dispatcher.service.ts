@@ -48,7 +48,7 @@ export class DispatcherService {
       for (const m of monitors) {
         const scheduledAt = now.toISOString();
         const nextCheckAt = new Date(now.getTime() + m.intervalSeconds * 1000);
-        const jobId = `monitor:${m.id}:${scheduledAt}`;
+        const jobId = `monitor-${m.id}-${scheduledAt}`;
 
         // Update nextCheckAt
         await db.monitor.update({
