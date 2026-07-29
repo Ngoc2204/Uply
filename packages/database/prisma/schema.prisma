@@ -39,6 +39,12 @@ enum DeliveryStatus {
   FAILED
 }
 
+enum JourneyRunStatus {
+  RUNNING
+  PASSED
+  FAILED
+}
+
 model User {
   id           String            @id @default(cuid())
   email        String            @unique
@@ -60,6 +66,7 @@ model Workspace {
   clients   Client[]
   notificationChannels NotificationChannel[]
   auditLogs AuditLog[]
+  apiJourneys ApiJourney[]
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 }
@@ -102,11 +109,108 @@ model Client {
   workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   users       ClientUser[]
   monitors    Monitor[]
+  apiJourneys ApiJourney[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
   @@unique([workspaceId, slug])
   @@index([workspaceId])
+}
+
+model ApiJourney {
+  id                  String        @id @default(cuid())
+  workspaceId         String
+  clientId            String
+  name                String
+  description         String?
+  intervalSeconds     Int           @default(300)
+  timeoutMs           Int           @default(10000)
+  isActive             Boolean       @default(true)
+  lastRunAt            DateTime?
+  nextRunAt            DateTime?
+  lastStatus           JourneyRunStatus?
+  lastDurationMs       Int?
+  workspace            Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  client               Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  steps                ApiJourneyStep[]
+  runs                 ApiJourneyRun[]
+  secrets              ApiJourneySecret[]
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  @@index([workspaceId, isActive])
+  @@index([isActive, nextRunAt])
+  @@index([clientId])
+}
+
+model ApiJourneySecret {
+  id             String     @id @default(cuid())
+  journeyId      String
+  name           String
+  encryptedValue String
+  iv             String
+  authTag        String
+  journey        ApiJourney @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@unique([journeyId, name])
+  @@index([journeyId])
+}
+
+model ApiJourneyStep {
+  id          String     @id @default(cuid())
+  journeyId   String
+  name        String
+  position    Int
+  method      String     @default("GET")
+  url         String
+  headers     Json?
+  body        Json?
+  extracts    Json?
+  assertions  Json
+  journey     ApiJourney @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  results     ApiJourneyStepResult[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@unique([journeyId, position])
+  @@index([journeyId])
+}
+
+model ApiJourneyRun {
+  id           String           @id @default(cuid())
+  journeyId    String
+  workspaceId  String
+  status       JourneyRunStatus @default(RUNNING)
+  durationMs   Int?
+  failedStep   Int?
+  errorMessage String?
+  startedAt    DateTime         @default(now())
+  finishedAt   DateTime?
+  journey      ApiJourney       @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  stepResults  ApiJourneyStepResult[]
+  deliveries  NotificationDelivery[]
+
+  @@index([journeyId, startedAt])
+  @@index([workspaceId, startedAt])
+}
+
+model ApiJourneyStepResult {
+  id             String         @id @default(cuid())
+  runId          String
+  stepId         String
+  position       Int
+  statusCode     Int?
+  responseTimeMs Int?
+  isSuccess      Boolean
+  errorMessage   String?
+  extracted      Json?
+  run            ApiJourneyRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step           ApiJourneyStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  createdAt      DateTime       @default(now())
+
+  @@index([runId, position])
 }
 
 model ClientUser {
@@ -198,7 +302,8 @@ model NotificationChannel {
 model NotificationDelivery {
   id              String         @id @default(cuid())
   channelId       String
-  incidentId      String
+  incidentId      String?
+  journeyRunId    String?
   eventType       String
   status          DeliveryStatus @default(PENDING)
   deduplicationKey String
@@ -206,12 +311,14 @@ model NotificationDelivery {
   lastAttemptAt   DateTime?
   errorMessage    String?
   channel         NotificationChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  incident        Incident            @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  incident        Incident?           @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  journeyRun      ApiJourneyRun?      @relation(fields: [journeyRunId], references: [id], onDelete: Cascade)
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
   @@unique([deduplicationKey])
   @@index([incidentId])
+  @@index([journeyRunId])
 }
 
 model AuditLog {

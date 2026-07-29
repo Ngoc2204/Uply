@@ -102,6 +102,41 @@ async function main() {
     },
   });
 
+  await prisma.apiJourney.upsert({
+    where: { id: 'demo-api-journey' },
+    update: {},
+    create: {
+      id: 'demo-api-journey',
+      workspaceId: workspace1.id,
+      clientId: client1.id,
+      name: 'Public API business check',
+      description: 'Fetch a JSON document and verify its business identifier.',
+      intervalSeconds: 300,
+      timeoutMs: 10000,
+      nextRunAt: new Date(),
+      steps: {
+        create: [
+          {
+            name: 'Fetch demo record',
+            position: 1,
+            method: 'GET',
+            url: 'https://jsonplaceholder.typicode.com/todos/1',
+            assertions: [
+              { type: 'STATUS', operator: 'EQUALS', value: 200 },
+              {
+                type: 'JSON_PATH',
+                path: '$.id',
+                operator: 'EQUALS',
+                value: 1,
+              },
+            ],
+            extracts: [{ name: 'todoId', path: '$.id' }],
+          },
+        ],
+      },
+    },
+  });
+
   await prisma.monitor.upsert({
     where: { id: 'demo-monitor-api' },
     update: {},

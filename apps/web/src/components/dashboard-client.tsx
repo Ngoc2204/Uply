@@ -16,6 +16,7 @@ import {
   Plus,
   RefreshCw,
   XCircle,
+  Workflow,
 } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { LanguageSwitcher } from "./language-switcher";
@@ -237,14 +238,23 @@ export function DashboardClient() {
                       : "Màn hình HTTP trên các client của bạn"}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAddForm(!showAddForm)}
-                  className="rounded-full bg-mint px-4 py-2 text-sm font-bold text-ink transition-transform hover:scale-[1.03]"
-                >
-                  <Plus size={15} className="mr-1 inline" />
-                  {lang === "en" ? "Add Monitor" : "Thêm màn hình"}
-                </button>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/dashboard/journeys"
+                    className="rounded-full border border-white/12 px-4 py-2 text-sm font-bold text-white transition-colors hover:border-mint/40 hover:text-mint"
+                  >
+                    <Workflow size={15} className="mr-1 inline" />
+                    API Journeys
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddForm(!showAddForm)}
+                    className="rounded-full bg-mint px-4 py-2 text-sm font-bold text-ink transition-transform hover:scale-[1.03]"
+                  >
+                    <Plus size={15} className="mr-1 inline" />
+                    {lang === "en" ? "Add Monitor" : "Thêm màn hình"}
+                  </button>
+                </div>
               </div>
 
               {showAddForm && (

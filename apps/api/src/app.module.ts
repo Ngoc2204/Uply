@@ -9,6 +9,7 @@ import { MonitorsModule } from './monitors/monitors.module';
 import { AuditModule } from './audit/audit.module';
 import { PortalModule } from './portal/portal.module';
 import { DatabaseService } from './database.service';
+import { ApiJourneysModule } from './api-journeys/api-journeys.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { DatabaseService } from './database.service';
     MonitorsModule,
     AuditModule,
     PortalModule,
+    ApiJourneysModule,
   ],
   controllers: [AppController],
   providers: [

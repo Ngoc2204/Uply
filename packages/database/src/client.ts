@@ -8,6 +8,7 @@ export type ClientStatus = $Enums.ClientStatus;
 export type IncidentStatus = $Enums.IncidentStatus;
 export type DeliveryStatus = $Enums.DeliveryStatus;
 export type WorkspaceRole = $Enums.WorkspaceRole;
+export type JourneyRunStatus = $Enums.JourneyRunStatus;
 
 export function createPrismaClient(
   connectionString = process.env.DATABASE_URL,

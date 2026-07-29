@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
-import * as request from 'supertest';
+import request from 'supertest';
 import { AppModule } from './../src/app.module';
 
 describe('Tenant Isolation (e2e)', () => {
@@ -12,6 +12,7 @@ describe('Tenant Isolation (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    app.setGlobalPrefix('api/v1');
     await app.init();
   });
 
@@ -22,11 +23,11 @@ describe('Tenant Isolation (e2e)', () => {
   it('blocks user A from accessing Workspace B (cross-tenant access)', async () => {
     // 1. Create User A and User B
     const userA = await request(app.getHttpServer())
-      .post('/auth/register')
+      .post('/api/v1/auth/register')
       .send({ email: 'user_a@uply.test', password: 'password123', displayName: 'User A' });
     
     const userB = await request(app.getHttpServer())
-      .post('/auth/register')
+      .post('/api/v1/auth/register')
       .send({ email: 'user_b@uply.test', password: 'password123', displayName: 'User B' });
 
     // 2. Extract tokens
@@ -35,7 +36,7 @@ describe('Tenant Isolation (e2e)', () => {
 
     // 3. Get workspaces for User B
     const workspacesResponse = await request(app.getHttpServer())
-      .get('/workspaces')
+      .get('/api/v1/workspaces')
       .set('Authorization', `Bearer ${tokenB}`);
     
     expect(workspacesResponse.status).toBe(200);
@@ -43,7 +44,7 @@ describe('Tenant Isolation (e2e)', () => {
 
     // 4. Try to access Workspace B using User A's token
     const crossTenantResponse = await request(app.getHttpServer())
-      .get(`/workspaces/${workspaceB.id}`)
+      .get(`/api/v1/workspaces/${workspaceB.id}`)
       .set('Authorization', `Bearer ${tokenA}`);
     
     // 5. Assert it's blocked (Forbidden or Unauthorized)

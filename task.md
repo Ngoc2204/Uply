@@ -14,7 +14,7 @@
 | 8 | Client portal chỉ đọc, có data isolation | ✅ |
 | 9 | Audit log và SSRF protection | ✅ |
 | 10 | Unit, integration, E2E test | ✅ |
-| 11 | Docker Compose, CI và live deployment | 🟡 (thiếu CI) |
+| 11 | Docker Compose, CI và live deployment | ✅ |
 
 ## Chi tiết từng Phase
 
@@ -63,4 +63,18 @@
 - [x] Seed script: demo user, clients, monitors, portal user
 - [x] Docker Compose prod: Caddy proxy, PostgreSQL, Redis, API, Worker, Web
 - [x] Live deploy: http://159.65.129.140
-- [ ] CI/CD pipeline (GitHub Actions)
+- [x] CI/CD pipeline (GitHub Actions)
+
+### Phase 8: API Journey Monitoring
+- [x] Data model: journey, ordered steps, runs và per-step results
+- [x] CRUD API theo workspace/client và run-now scheduling
+- [x] Multi-step worker với `{{variable}}` interpolation
+- [x] Trích biến từ JSON response bằng path (`$.data.token`)
+- [x] Assertions: HTTP status, JSON path/value và response time
+- [x] Lưu failed step và thông báo assertion chi tiết dù API trả HTTP 200
+- [x] SSRF validation cho từng request và chặn redirect tự động
+- [x] Unit test cho journey execution engine
+- [x] Secret vault mã hóa AES-256-GCM cho token/API key
+- [x] Import Postman Collection/OpenAPI JSON
+- [x] Journey builder, edit, delete và run detail trên frontend
+- [x] Alert FAILED/RECOVERED cho journey

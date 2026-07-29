@@ -6,6 +6,7 @@ import { CheckProcessor } from './check.processor';
 import { NotificationProcessor } from './notification.processor';
 import { SsrfService } from './ssrf.service';
 import { DatabaseService } from '../database.service';
+import { JourneyProcessor } from './journey.processor';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { DatabaseService } from '../database.service';
     BullModule.registerQueue(
       { name: 'monitor-checks' },
       { name: 'notifications' },
+      { name: 'api-journeys' },
     ),
   ],
   providers: [
@@ -21,6 +23,7 @@ import { DatabaseService } from '../database.service';
     NotificationProcessor,
     SsrfService,
     DatabaseService,
+    JourneyProcessor,
   ],
 })
 export class MonitoringModule {}

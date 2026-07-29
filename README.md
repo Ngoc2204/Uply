@@ -13,6 +13,7 @@ Foundation and the first real product flow are in place:
 - NestJS standalone worker process ready for BullMQ processors.
 - pnpm workspace and Turborepo task orchestration.
 - PostgreSQL 18, Redis 8, and Mailpit local services through Docker Compose.
+- Multi-step API journeys with response variable extraction and business assertions.
 
 Product scope and implementation roadmap are documented in [project.md](./project.md).
 
@@ -66,7 +67,27 @@ packages/      Shared packages added as domains are implemented
 
 ## Current limitation
 
-Authentication is live, but monitor CRUD and scheduled HTTP checks are the next milestone. The dashboard intentionally shows an empty state until that flow is implemented.
+HTTP monitoring is available end to end. The API journey engine and REST endpoints
+are implemented with a visual builder, encrypted secret vault, Postman/OpenAPI
+imports, per-step run evidence, and journey-specific notifications.
+
+### API Journey example
+
+Create an ordered flow such as:
+
+```text
+POST /login → extract $.accessToken as token
+POST /orders with Authorization: Bearer {{token}} → extract $.id as orderId
+GET /orders/{{orderId}} → assert $.status EQUALS "confirmed"
+```
+
+Journey secrets are encrypted with AES-256-GCM. Set the same
+`JOURNEY_ENCRYPTION_KEY` (at least 32 random characters) for the API and worker.
+Apply database migrations before starting the updated services:
+
+```bash
+pnpm --filter @uply/database migrate:deploy
+```
 
 ## Production deployment
 

@@ -5,12 +5,20 @@ import { DatabaseService } from '../database.service';
 import { createTransport } from 'nodemailer';
 
 interface NotificationJobData {
-  incidentId: string;
+  incidentId?: string;
+  journeyRunId?: string;
   workspaceId: string;
-  monitorId: string;
-  eventType: 'MONITOR_DOWN' | 'MONITOR_RECOVERED';
-  monitorName: string;
-  monitorUrl: string;
+  monitorId?: string;
+  eventType:
+    | 'MONITOR_DOWN'
+    | 'MONITOR_RECOVERED'
+    | 'JOURNEY_FAILED'
+    | 'JOURNEY_RECOVERED';
+  monitorName?: string;
+  monitorUrl?: string;
+  journeyName?: string;
+  failedStep?: number;
+  errorMessage?: string;
 }
 
 @Processor('notifications')
@@ -23,7 +31,17 @@ export class NotificationProcessor extends WorkerHost {
   }
 
   async process(job: Job<NotificationJobData>): Promise<void> {
-    const { incidentId, workspaceId, monitorId, eventType, monitorName, monitorUrl } = job.data;
+    const {
+      incidentId,
+      journeyRunId,
+      workspaceId,
+      eventType,
+      monitorName,
+      monitorUrl,
+      journeyName,
+      failedStep,
+      errorMessage,
+    } = job.data;
     const db = await this.database.getClient();
 
     // Get notification channels for workspace
@@ -37,7 +55,9 @@ export class NotificationProcessor extends WorkerHost {
     }
 
     for (const channel of channels) {
-      const deduplicationKey = `${eventType}:${incidentId}:${channel.id}`;
+      const entityId = incidentId ?? journeyRunId;
+      if (!entityId) throw new Error('Notification entity is required');
+      const deduplicationKey = `${eventType}:${entityId}:${channel.id}`;
 
       // Check deduplication
       const existing = await db.notificationDelivery.findUnique({
@@ -54,6 +74,7 @@ export class NotificationProcessor extends WorkerHost {
         data: {
           channelId: channel.id,
           incidentId,
+          journeyRunId,
           eventType,
           deduplicationKey,
           status: 'PENDING',
@@ -64,13 +85,22 @@ export class NotificationProcessor extends WorkerHost {
       // Send email
       try {
         const config = channel.config as { to: string };
-        const subject =
-          eventType === 'MONITOR_DOWN'
+        const isJourney = eventType.startsWith('JOURNEY_');
+        const isFailure =
+          eventType === 'MONITOR_DOWN' || eventType === 'JOURNEY_FAILED';
+        const subject = isJourney
+          ? isFailure
+            ? `[FAILED] API journey ${journeyName}`
+            : `[RECOVERED] API journey ${journeyName}`
+          : isFailure
             ? `[DOWN] ${monitorName} is down`
             : `[RECOVERED] ${monitorName} has recovered`;
 
-        const body =
-          eventType === 'MONITOR_DOWN'
+        const body = isJourney
+          ? isFailure
+            ? `API journey "${journeyName}" failed at step ${failedStep ?? 'unknown'}.\n\n${errorMessage ?? 'Open Uply for details.'}`
+            : `API journey "${journeyName}" has recovered. All business assertions are passing.`
+          : isFailure
             ? `Monitor "${monitorName}" (${monitorUrl}) is DOWN.\n\nPlease check the dashboard for details.`
             : `Monitor "${monitorName}" (${monitorUrl}) has RECOVERED.\n\nAll checks are now passing.`;
 
@@ -98,7 +128,9 @@ export class NotificationProcessor extends WorkerHost {
 
         this.logger.log(`Sent ${eventType} notification to ${config.to}`);
       } catch (err) {
-        this.logger.error(`Failed to send notification: ${(err as Error).message}`);
+        this.logger.error(
+          `Failed to send notification: ${(err as Error).message}`,
+        );
 
         await db.notificationDelivery.update({
           where: { id: delivery.id },

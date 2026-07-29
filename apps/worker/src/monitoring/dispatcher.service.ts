@@ -13,6 +13,7 @@ export class DispatcherService {
   constructor(
     private readonly database: DatabaseService,
     @InjectQueue('monitor-checks') private readonly checkQueue: Queue,
+    @InjectQueue('api-journeys') private readonly journeyQueue: Queue,
   ) {}
 
   @Cron('*/20 * * * * *')
@@ -80,6 +81,56 @@ export class DispatcherService {
       }
     } catch (err) {
       this.logger.error('Dispatch error', (err as Error).message);
+    }
+  }
+
+  @Cron('10,30,50 * * * * *')
+  async dispatchDueJourneys() {
+    const db = await this.database.getClient();
+    try {
+      const journeys = await db.$queryRawUnsafe<
+        Array<{ id: string; workspaceId: string; intervalSeconds: number }>
+      >(
+        `SELECT id, "workspaceId", "intervalSeconds"
+         FROM "ApiJourney"
+         WHERE "isActive" = true
+           AND ("nextRunAt" IS NULL OR "nextRunAt" <= NOW())
+         ORDER BY "nextRunAt" ASC NULLS FIRST
+         LIMIT ${DISPATCH_BATCH}
+         FOR UPDATE SKIP LOCKED`,
+      );
+      const now = new Date();
+      const jobs = [];
+      for (const journey of journeys) {
+        const scheduledAt = now.toISOString();
+        await db.apiJourney.update({
+          where: { id: journey.id },
+          data: {
+            nextRunAt: new Date(now.getTime() + journey.intervalSeconds * 1000),
+          },
+        });
+        jobs.push({
+          name: 'api-journey',
+          data: {
+            journeyId: journey.id,
+            workspaceId: journey.workspaceId,
+            scheduledAt,
+          },
+          opts: {
+            jobId: `journey-${journey.id}-${scheduledAt}`,
+            attempts: 2,
+            backoff: { type: 'exponential', delay: 1000 },
+            removeOnComplete: 100,
+            removeOnFail: 50,
+          },
+        });
+      }
+      if (jobs.length) {
+        await this.journeyQueue.addBulk(jobs);
+        this.logger.log(`Dispatched ${jobs.length} API journeys`);
+      }
+    } catch (error) {
+      this.logger.error('Journey dispatch error', (error as Error).message);
     }
   }
 }
