@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronRight,
   Clock3,
+  Copy,
   KeyRound,
   LoaderCircle,
   Pause,
@@ -27,6 +28,9 @@ import {
   type JourneyRun,
 } from "@/lib/journey-types";
 import { useWorkspace } from "@/lib/workspace-context";
+import { useLanguage } from "@/lib/language-context";
+import { journeyCopy } from "@/lib/journey-copy";
+import { LanguageSwitcher } from "@/components/language-switcher";
 
 type Secret = {
   id: string;
@@ -36,6 +40,8 @@ type Secret = {
 };
 
 export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
+  const { lang } = useLanguage();
+  const copy = journeyCopy(lang);
   const router = useRouter();
   const { currentWorkspace } = useWorkspace();
   const [journey, setJourney] = useState<ApiJourney | null>(null);
@@ -47,6 +53,7 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
   const [secretName, setSecretName] = useState("");
   const [secretValue, setSecretValue] = useState("");
   const [openRun, setOpenRun] = useState<string | null>(null);
+  const [webhookPath, setWebhookPath] = useState("");
 
   const load = useCallback(async () => {
     if (!currentWorkspace) return;
@@ -138,7 +145,7 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
   async function deleteJourney() {
     if (
       !currentWorkspace ||
-      !window.confirm("Delete this journey and all of its run history?")
+      !window.confirm(copy.deleteConfirm)
     )
       return;
     await apiRequest(
@@ -146,6 +153,15 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
       { method: "DELETE" },
     );
     router.push("/dashboard/journeys");
+  }
+
+  async function rotateWebhook() {
+    if (!currentWorkspace) return;
+    const result = await apiRequest<{ path: string }>(
+      `/api/v1/workspaces/${currentWorkspace.id}/deployment-webhook/rotate`,
+      { method: "POST" },
+    );
+    setWebhookPath(`${window.location.origin}${result.path}`);
   }
 
   if (loading) {
@@ -177,13 +193,16 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
             </span>
             Uply
           </Link>
-          <Link
-            href="/dashboard/journeys"
-            className="flex items-center gap-2 text-sm text-white/50 hover:text-white"
-          >
-            <ArrowLeft size={15} />
-            Journeys
-          </Link>
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher />
+            <Link
+              href="/dashboard/journeys"
+              className="flex items-center gap-2 text-sm text-white/50 hover:text-white"
+            >
+              <ArrowLeft size={15} />
+              {copy.journeys}
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -197,7 +216,8 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
               {journey.name}
             </h1>
             <p className="mt-4 max-w-2xl text-white/40">
-              {journey.description || `${journey.steps?.length ?? 0} ordered request steps`}
+              {journey.description ||
+                `${journey.steps?.length ?? 0} ${copy.orderedSteps}`}
             </p>
           </div>
           <div className="flex gap-2">
@@ -206,7 +226,7 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
               className="inline-flex items-center gap-2 rounded-full border border-white/12 px-4 py-2.5 text-sm font-bold hover:border-mint/40 hover:text-mint"
             >
               <Pencil size={15} />
-              Edit
+              {copy.edit}
             </Link>
             <button
               type="button"
@@ -215,13 +235,13 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
               className="inline-flex items-center gap-2 rounded-full border border-white/12 px-4 py-2.5 text-sm font-bold hover:border-mint/40 hover:text-mint"
             >
               {journey.isActive ? <Pause size={15} /> : <Play size={15} />}
-              {journey.isActive ? "Pause" : "Resume"}
+              {journey.isActive ? copy.pause : copy.resume}
             </button>
             <button
               type="button"
               onClick={() => void deleteJourney()}
               className="grid size-10 place-items-center rounded-full border border-red-400/15 text-red-300/60 hover:bg-red-400/10 hover:text-red-200"
-              title="Delete journey"
+              title={copy.deleteJourney}
             >
               <Trash2 size={15} />
             </button>
@@ -235,7 +255,7 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
                 size={15}
                 className={actionLoading ? "animate-spin" : ""}
               />
-              Run now
+              {copy.runNow}
             </button>
           </div>
         </section>
@@ -250,8 +270,12 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
           <Summary
             className="md:col-span-4"
             icon={journey.lastStatus === "FAILED" ? XCircle : CheckCircle2}
-            label="Last status"
-            value={journey.lastStatus ?? "Never run"}
+            label={copy.lastStatus}
+            value={
+              journey.lastStatus
+                ? copy.statuses[journey.lastStatus]
+                : copy.never
+            }
             accent={
               journey.lastStatus === "FAILED"
                 ? "text-red-300"
@@ -263,7 +287,7 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
           <Summary
             className="md:col-span-4"
             icon={Clock3}
-            label="Duration"
+            label={copy.duration}
             value={
               journey.lastDurationMs === null
                 ? "—"
@@ -273,8 +297,8 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
           <Summary
             className="md:col-span-4"
             icon={Route}
-            label="Schedule"
-            value={`Every ${journey.intervalSeconds / 60} min`}
+            label={copy.schedule}
+            value={`${copy.every} ${journey.intervalSeconds / 60} phút/min`}
           />
         </section>
 
@@ -282,7 +306,7 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
           <div className="space-y-8">
             <section>
               <h2 className="text-2xl font-bold tracking-[-0.035em]">
-                Request sequence
+                {copy.requestSequence}
               </h2>
               <div className="mt-5 space-y-3">
                 {journey.steps?.map((step) => (
@@ -300,8 +324,8 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
                           {step.method} {step.url}
                         </p>
                         <p className="mt-3 text-xs text-white/25">
-                          {step.assertions.length} assertions ·{" "}
-                          {step.extracts?.length ?? 0} extractions
+                          {step.assertions.length} {copy.assertionCount} ·{" "}
+                          {step.extracts?.length ?? 0} {copy.extractionCount}
                         </p>
                       </div>
                     </div>
@@ -314,10 +338,10 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
               <div className="flex items-end justify-between">
                 <div>
                   <h2 className="text-2xl font-bold tracking-[-0.035em]">
-                    Run history
+                    {copy.runHistory}
                   </h2>
                   <p className="mt-1 text-sm text-white/35">
-                    Per-step evidence for each execution.
+                    {copy.evidenceHelp}
                   </p>
                 </div>
                 <button
@@ -325,13 +349,13 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
                   onClick={() => void load()}
                   className="text-sm font-semibold text-mint"
                 >
-                  Refresh
+                  {copy.refresh}
                 </button>
               </div>
               <div className="mt-5 space-y-3">
                 {runs.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-white/12 p-8 text-center text-sm text-white/35">
-                    No runs yet. Select Run now to schedule the first execution.
+                    {copy.noRuns}
                   </div>
                 ) : (
                   runs.map((run) => (
@@ -342,6 +366,7 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
                       onToggle={() =>
                         setOpenRun(openRun === run.id ? null : run.id)
                       }
+                      copy={copy}
                     />
                   ))
                 )}
@@ -350,14 +375,34 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
           </div>
 
           <aside className="lg:sticky lg:top-6 lg:self-start">
+            <section className="mb-4 rounded-[1.35rem] border border-mint/15 bg-mint/[0.04] p-5">
+              <h2 className="font-bold">{copy.deploymentWebhook}</h2>
+              <p className="mt-2 text-sm leading-6 text-white/35">
+                {copy.deploymentWebhookHelp}
+              </p>
+              {webhookPath && (
+                <div className="mt-3">
+                  <p className="text-xs text-amber-100/65">{copy.webhookWarning}</p>
+                  <code className="mt-2 block break-all rounded-lg bg-black/25 p-3 text-[11px] text-mint">
+                    {webhookPath}
+                  </code>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => void rotateWebhook()}
+                className="mt-4 text-sm font-semibold text-mint hover:text-white"
+              >
+                {copy.createWebhook}
+              </button>
+            </section>
             <section className="rounded-[1.35rem] border border-white/10 bg-white/[0.04] p-5">
               <div className="flex items-center gap-2">
                 <KeyRound size={17} className="text-mint" />
-                <h2 className="font-bold">Secret vault</h2>
+                <h2 className="font-bold">{copy.vault}</h2>
               </div>
               <p className="mt-2 text-sm leading-6 text-white/35">
-                Update a value by saving the same name. Existing values are
-                never displayed.
+                {copy.vaultHelp}
               </p>
               <div className="mt-4 space-y-2">
                 {secrets.map((secret) => (
@@ -389,12 +434,12 @@ export function JourneyDetailClient({ journeyId }: { journeyId: string }) {
                   type="password"
                   value={secretValue}
                   onChange={(event) => setSecretValue(event.target.value)}
-                  placeholder="New secret value"
+                  placeholder={copy.secretValue}
                   className={inputClass}
                 />
                 <button className="flex items-center gap-1.5 text-sm font-semibold text-mint">
                   <Plus size={14} />
-                  Save secret
+                  {copy.saveSecret}
                 </button>
               </form>
             </section>
@@ -437,10 +482,12 @@ function RunRow({
   run,
   open,
   onToggle,
+  copy,
 }: {
   run: JourneyRun;
   open: boolean;
   onToggle: () => void;
+  copy: ReturnType<typeof journeyCopy>;
 }) {
   const passed = run.status === "PASSED";
   return (
@@ -458,10 +505,10 @@ function RunRow({
           <XCircle size={17} className="text-red-300" />
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold">{run.status}</p>
+          <p className="text-sm font-bold">{copy.statuses[run.status]}</p>
           <p className="mt-0.5 text-xs text-white/30">
             {new Date(run.startedAt).toLocaleString()} ·{" "}
-            {run.durationMs === null ? "in progress" : `${run.durationMs} ms`}
+            {run.durationMs === null ? copy.inProgress : `${run.durationMs} ms`}
           </p>
         </div>
         {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
@@ -473,10 +520,24 @@ function RunRow({
               {run.errorMessage}
             </div>
           )}
+          {run.deployment && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-mint/15 bg-mint/[0.05] px-3 py-2 text-xs">
+              <span className="text-white/40">{copy.deployment}</span>
+              <code className="text-mint">{run.deployment.commitSha.slice(0, 12)}</code>
+              {run.deployment.branch && (
+                <span className="text-white/30">· {run.deployment.branch}</span>
+              )}
+              {run.deployment.repository && (
+                <span className="truncate text-white/30">
+                  · {run.deployment.repository}
+                </span>
+              )}
+            </div>
+          )}
           <div className="space-y-2">
             {run.stepResults.map((result) => (
+              <div key={result.id}>
               <div
-                key={result.id}
                 className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg bg-black/15 px-3 py-2.5"
               >
                 {result.isSuccess ? (
@@ -485,7 +546,9 @@ function RunRow({
                   <XCircle size={14} className="text-red-300" />
                 )}
                 <div>
-                  <p className="text-xs font-semibold">Step {result.position}</p>
+                  <p className="text-xs font-semibold">
+                    {copy.step} {result.position}
+                  </p>
                   {result.errorMessage && (
                     <p className="mt-0.5 text-xs text-red-200/75">
                       {result.errorMessage}
@@ -494,7 +557,7 @@ function RunRow({
                   {result.extracted &&
                     Object.keys(result.extracted).length > 0 && (
                       <p className="mt-0.5 text-xs text-white/25">
-                        Extracted: {Object.keys(result.extracted).join(", ")}
+                        {copy.extracted}: {Object.keys(result.extracted).join(", ")}
                       </p>
                     )}
                 </div>
@@ -502,11 +565,101 @@ function RunRow({
                   {result.statusCode ?? "—"} · {result.responseTimeMs ?? "—"} ms
                 </span>
               </div>
+              {!result.isSuccess && (
+                <Evidence result={result} copy={copy} />
+              )}
+              </div>
             ))}
           </div>
         </div>
       )}
     </article>
+  );
+}
+
+function Evidence({
+  result,
+  copy,
+}: {
+  result: JourneyRun["stepResults"][number];
+  copy: ReturnType<typeof journeyCopy>;
+}) {
+  const [copied, setCopied] = useState(false);
+  const type = result.errorType ?? "UNKNOWN";
+  async function copyCurl() {
+    if (!result.curlCommand) return;
+    await navigator.clipboard.writeText(result.curlCommand);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
+  }
+  return (
+    <div className="col-span-3 mt-1 rounded-xl border border-red-300/15 bg-black/25 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-red-200/60">
+            {copy.evidence}
+          </p>
+          <p className="mt-1 text-sm font-bold text-red-100">
+            {copy.errorType}: {copy.types[type]}
+          </p>
+        </div>
+        {result.curlCommand && (
+          <button
+            type="button"
+            onClick={() => void copyCurl()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/12 px-3 py-1.5 text-xs font-semibold hover:border-mint/40 hover:text-mint"
+          >
+            <Copy size={13} />
+            {copied ? copy.copied : copy.copyCurl}
+          </button>
+        )}
+      </div>
+      <div className="mt-4 grid gap-px overflow-hidden rounded-lg bg-white/10 md:grid-cols-2">
+        <EvidenceCode
+          label={copy.request}
+          value={`${result.requestMethod ?? ""} ${result.requestUrl ?? ""}\n\n${
+            result.requestBody ?? ""
+          }`}
+        />
+        <EvidenceCode
+          label={`${copy.response} · ${result.statusCode ?? "—"}`}
+          value={result.responseBody ?? copy.noBody}
+        />
+      </div>
+      {!!result.baselineDiff?.length && (
+        <div className="mt-4">
+          <p className="text-xs font-semibold text-amber-100/70">
+            {copy.changedSincePass}
+          </p>
+          <div className="mt-2 space-y-1">
+            {result.baselineDiff.slice(0, 8).map((item) => (
+              <div
+                key={item.path}
+                className="grid gap-1 rounded-lg bg-amber-300/[0.06] px-3 py-2 font-mono text-[11px] md:grid-cols-[140px_1fr]"
+              >
+                <span className="text-amber-200">{item.path}</span>
+                <span className="break-all text-white/45">
+                  {JSON.stringify(item.before)} → {JSON.stringify(item.after)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EvidenceCode({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0 bg-[#111713] p-3">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/30">
+        {label}
+      </p>
+      <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] leading-5 text-white/55">
+        {value}
+      </pre>
+    </div>
   );
 }
 

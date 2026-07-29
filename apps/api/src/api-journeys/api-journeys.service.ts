@@ -1,10 +1,12 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@uply/database';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { DatabaseService } from '../database.service';
 import type {
   CreateApiJourneyDto,
   JourneyStepDto,
   UpdateApiJourneyDto,
+  DeploymentEventDto,
 } from './api-journeys.dto';
 import { encryptJourneySecret } from './journey-crypto';
 
@@ -114,7 +116,71 @@ export class ApiJourneysService {
       where: { journeyId },
       take: Math.min(Math.max(limit, 1), 100),
       orderBy: { startedAt: 'desc' },
-      include: { stepResults: { orderBy: { position: 'asc' } } },
+      include: {
+        stepResults: { orderBy: { position: 'asc' } },
+        deployment: true,
+      },
+    });
+  }
+
+  async rotateDeploymentWebhook(workspaceId: string) {
+    const db = await this.database.getClient();
+    const token = randomBytes(32).toString('base64url');
+    await db.workspace.update({
+      where: { id: workspaceId },
+      data: { deployWebhookTokenHash: this.hashToken(token) },
+    });
+    return {
+      token,
+      path: `/api/v1/deployments/${workspaceId}/${token}`,
+      warning: 'This token is shown once. Store it in your CI secret manager.',
+    };
+  }
+
+  async getDeploymentWebhook(workspaceId: string) {
+    const db = await this.database.getClient();
+    const workspace = await db.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { deployWebhookTokenHash: true },
+    });
+    if (!workspace) throw new NotFoundException('Workspace not found');
+    return { configured: Boolean(workspace.deployWebhookTokenHash) };
+  }
+
+  async receiveDeployment(
+    workspaceId: string,
+    token: string,
+    input: DeploymentEventDto,
+  ) {
+    const db = await this.database.getClient();
+    const workspace = await db.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { deployWebhookTokenHash: true },
+    });
+    if (
+      !workspace?.deployWebhookTokenHash ||
+      !this.tokensEqual(workspace.deployWebhookTokenHash, this.hashToken(token))
+    )
+      throw new ForbiddenException('Invalid deployment webhook token');
+
+    return db.$transaction(async (tx) => {
+      const deployment = await tx.deploymentEvent.create({
+        data: {
+          workspaceId,
+          commitSha: input.commitSha.trim(),
+          branch: input.branch?.trim(),
+          repository: input.repository?.trim(),
+          actor: input.actor?.trim(),
+          environment: input.environment?.trim() || 'production',
+          provider: input.provider?.trim() || 'custom',
+          externalId: input.externalId?.trim(),
+        },
+      });
+      const triggered = await tx.apiJourney.updateMany({
+        where: { workspaceId, isActive: true },
+        data: { nextRunAt: new Date(), pendingDeploymentId: deployment.id },
+      });
+      return { accepted: true, deploymentId: deployment.id, journeysTriggered: triggered.count };
     });
   }
 
@@ -189,6 +255,16 @@ export class ApiJourneysService {
     });
     if (!client) throw new NotFoundException('Client not found');
     return client;
+  }
+
+  private hashToken(token: string) {
+    return createHash('sha256').update(token).digest('hex');
+  }
+
+  private tokensEqual(expected: string, actual: string) {
+    const left = Buffer.from(expected);
+    const right = Buffer.from(actual);
+    return left.length === right.length && timingSafeEqual(left, right);
   }
 
   private async requireJourney(

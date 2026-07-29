@@ -22,6 +22,9 @@ import {
   type JourneyStepInput,
 } from "@/lib/journey-types";
 import { useWorkspace } from "@/lib/workspace-context";
+import { useLanguage } from "@/lib/language-context";
+import { journeyCopy } from "@/lib/journey-copy";
+import { LanguageSwitcher } from "@/components/language-switcher";
 
 type Client = { id: string; name: string };
 type EditableAssertion = {
@@ -54,6 +57,9 @@ const newStep = (position: number): EditableStep => ({
 });
 
 export function JourneyBuilder({ journeyId }: { journeyId?: string }) {
+  const { lang } = useLanguage();
+  const common = journeyCopy(lang);
+  const c = builderCopy[lang];
   const router = useRouter();
   const { currentWorkspace } = useWorkspace();
   const [clients, setClients] = useState<Client[]>([]);
@@ -203,13 +209,16 @@ export function JourneyBuilder({ journeyId }: { journeyId?: string }) {
             </span>
             Uply
           </Link>
-          <Link
-            href="/dashboard/journeys"
-            className="flex items-center gap-2 text-sm text-white/50 hover:text-white"
-          >
-            <ArrowLeft size={15} />
-            Journeys
-          </Link>
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher />
+            <Link
+              href="/dashboard/journeys"
+              className="flex items-center gap-2 text-sm text-white/50 hover:text-white"
+            >
+              <ArrowLeft size={15} />
+              {common.journeys}
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -220,35 +229,34 @@ export function JourneyBuilder({ journeyId }: { journeyId?: string }) {
         <div>
           <div className="max-w-5xl">
             <p className="font-medium text-mint">
-              {journeyId ? "Edit API journey" : "New API journey"}
+              {journeyId ? c.edit : c.new}
             </p>
             <h1 className="mt-2 text-4xl font-bold tracking-[-0.05em] md:text-6xl">
-              Model a real customer action.
+              {c.title}
             </h1>
             <p className="mt-4 max-w-2xl leading-7 text-white/40">
-              Add requests in execution order. Values extracted in one step can
-              be reused later as <code className="text-mint">{"{{token}}"}</code>.
+              {c.intro} <code className="text-mint">{"{{token}}"}</code>.
             </p>
           </div>
 
           <section className="mt-10 grid gap-4 rounded-[1.5rem] border border-white/10 bg-white/[0.035] p-6 md:grid-cols-2 md:p-8">
-            <Field label="Journey name">
+            <Field label={c.name}>
               <input
                 required
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Checkout flow"
+                placeholder={c.nameExample}
                 className={inputClass}
               />
             </Field>
-            <Field label="Client">
+            <Field label={c.client}>
               <select
                 required
                 value={clientId}
                 onChange={(event) => setClientId(event.target.value)}
                 className={inputClass}
               >
-                <option value="">Select client</option>
+                <option value="">{c.selectClient}</option>
                 {clients.map((client) => (
                   <option key={client.id} value={client.id}>
                     {client.name}
@@ -256,15 +264,15 @@ export function JourneyBuilder({ journeyId }: { journeyId?: string }) {
                 ))}
               </select>
             </Field>
-            <Field label="Description" className="md:col-span-2">
+            <Field label={c.description} className="md:col-span-2">
               <input
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                placeholder="Login, create an order and verify its state"
+                placeholder={c.descriptionExample}
                 className={inputClass}
               />
             </Field>
-            <Field label="Run every">
+            <Field label={c.runEvery}>
               <select
                 value={intervalSeconds}
                 onChange={(event) => setIntervalSeconds(Number(event.target.value))}
@@ -272,12 +280,12 @@ export function JourneyBuilder({ journeyId }: { journeyId?: string }) {
               >
                 {[60, 180, 300, 600, 900, 1800, 3600].map((seconds) => (
                   <option key={seconds} value={seconds}>
-                    {seconds < 60 ? `${seconds}s` : `${seconds / 60} minutes`}
+                    {seconds < 60 ? `${seconds}s` : `${seconds / 60} ${c.minutes}`}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Step timeout">
+            <Field label={c.timeout}>
               <select
                 value={timeoutMs}
                 onChange={(event) => setTimeoutMs(Number(event.target.value))}
@@ -285,7 +293,7 @@ export function JourneyBuilder({ journeyId }: { journeyId?: string }) {
               >
                 {[3000, 5000, 10000, 15000, 30000].map((value) => (
                   <option key={value} value={value}>
-                    {value / 1000} seconds
+                    {value / 1000} {c.seconds}
                   </option>
                 ))}
               </select>
@@ -296,10 +304,10 @@ export function JourneyBuilder({ journeyId }: { journeyId?: string }) {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-2xl font-bold tracking-[-0.035em]">
-                  Request steps
+                  {c.requestSteps}
                 </h2>
                 <p className="mt-1 text-sm text-white/35">
-                  Execution stops on the first failed assertion.
+                  {c.stopHelp}
                 </p>
               </div>
               <button
@@ -311,11 +319,11 @@ export function JourneyBuilder({ journeyId }: { journeyId?: string }) {
                 className="rounded-full border border-white/12 px-4 py-2 text-sm font-bold hover:border-mint/40 hover:text-mint"
               >
                 <Plus size={15} className="mr-1 inline" />
-                Add step
+                {c.addStep}
               </button>
               <label className="cursor-pointer rounded-full border border-white/12 px-4 py-2 text-sm font-bold hover:border-mint/40 hover:text-mint">
                 <FileUp size={15} className="mr-1 inline" />
-                Import
+                {c.import}
                 <input
                   type="file"
                   accept=".json,application/json"
@@ -360,6 +368,7 @@ export function JourneyBuilder({ journeyId }: { journeyId?: string }) {
                     );
                     setOpenStep(Math.max(0, index - 1));
                   }}
+                  copy={c}
                 />
               ))}
             </div>
@@ -370,11 +379,10 @@ export function JourneyBuilder({ journeyId }: { journeyId?: string }) {
           <section className="rounded-[1.35rem] border border-white/10 bg-white/[0.04] p-5">
             <div className="flex items-center gap-2">
               <KeyRound size={17} className="text-mint" />
-              <h2 className="font-bold">Encrypted secrets</h2>
+              <h2 className="font-bold">{c.encryptedSecrets}</h2>
             </div>
             <p className="mt-2 text-sm leading-6 text-white/35">
-              Values are encrypted with AES-256-GCM and are never returned by
-              the API.
+              {c.secretHelp}
             </p>
             <div className="mt-4 space-y-3">
               {secrets.map((secret, index) => (
@@ -405,7 +413,7 @@ export function JourneyBuilder({ journeyId }: { journeyId?: string }) {
                         ),
                       )
                     }
-                    placeholder="Secret value"
+                    placeholder={c.secretValue}
                     className={`${smallInputClass} mt-2`}
                   />
                 </div>
@@ -419,7 +427,7 @@ export function JourneyBuilder({ journeyId }: { journeyId?: string }) {
               className="mt-3 text-sm font-semibold text-mint hover:text-white"
             >
               <Plus size={14} className="mr-1 inline" />
-              Add secret
+              {c.addSecret}
             </button>
           </section>
 
@@ -433,7 +441,7 @@ export function JourneyBuilder({ journeyId }: { journeyId?: string }) {
             className="flex w-full items-center justify-center gap-2 rounded-full bg-mint px-5 py-3 font-bold text-ink transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? <LoaderCircle size={17} className="animate-spin" /> : <Save size={17} />}
-            {journeyId ? "Update journey" : "Save journey"}
+            {journeyId ? c.update : c.save}
           </button>
         </aside>
       </form>
@@ -449,6 +457,7 @@ function StepEditor({
   onChange,
   onMove,
   onRemove,
+  copy,
 }: {
   step: EditableStep;
   index: number;
@@ -457,6 +466,7 @@ function StepEditor({
   onChange: (step: EditableStep) => void;
   onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
+  copy: (typeof builderCopy)[keyof typeof builderCopy];
 }) {
   return (
     <article className="overflow-hidden rounded-[1.25rem] border border-white/10 bg-white/[0.035]">
@@ -472,7 +482,7 @@ function StepEditor({
           <span className="min-w-0">
             <span className="block truncate font-bold">{step.name}</span>
             <span className="block truncate text-xs text-white/30">
-              {step.method} {step.url || "Request URL"}
+              {step.method} {step.url || copy.requestUrl}
             </span>
           </span>
         </button>
@@ -489,7 +499,7 @@ function StepEditor({
 
       {open && (
         <div className="grid gap-5 border-t border-white/8 p-5 md:grid-cols-12 md:p-6">
-          <Field label="Step name" className="md:col-span-5">
+          <Field label={copy.stepName} className="md:col-span-5">
             <input
               required
               value={step.name}
@@ -497,7 +507,7 @@ function StepEditor({
               className={inputClass}
             />
           </Field>
-          <Field label="Method" className="md:col-span-2">
+          <Field label={copy.method} className="md:col-span-2">
             <select
               value={step.method}
               onChange={(event) => onChange({ ...step, method: event.target.value })}
@@ -518,7 +528,7 @@ function StepEditor({
               className={inputClass}
             />
           </Field>
-          <Field label="Headers as JSON" className="md:col-span-6">
+          <Field label={copy.headers} className="md:col-span-6">
             <textarea
               value={step.headers}
               onChange={(event) => onChange({ ...step, headers: event.target.value })}
@@ -526,7 +536,7 @@ function StepEditor({
               className={`${inputClass} min-h-28 resize-y font-mono text-xs`}
             />
           </Field>
-          <Field label="JSON body" className="md:col-span-6">
+          <Field label={copy.body} className="md:col-span-6">
             <textarea
               value={step.body}
               onChange={(event) => onChange({ ...step, body: event.target.value })}
@@ -536,7 +546,7 @@ function StepEditor({
           </Field>
 
           <div className="md:col-span-12">
-            <Subheading icon={Braces} title="Extract variables" />
+            <Subheading icon={Braces} title={copy.extractVariables} />
             <div className="mt-3 space-y-2">
               {step.extracts.map((extract, extractIndex) => (
                 <div key={extractIndex} className="grid gap-2 md:grid-cols-[1fr_2fr_auto]">
@@ -598,12 +608,12 @@ function StepEditor({
               className="mt-3 text-sm font-semibold text-mint"
             >
               <Plus size={14} className="mr-1 inline" />
-              Add extraction
+              {copy.addExtraction}
             </button>
           </div>
 
           <div className="md:col-span-12">
-            <Subheading icon={Braces} title="Assertions" />
+            <Subheading icon={Braces} title={copy.assertions} />
             <div className="mt-3 space-y-2">
               {step.assertions.map((assertion, assertionIndex) => (
                 <div
@@ -627,9 +637,9 @@ function StepEditor({
                     }
                     className={smallInputClass}
                   >
-                    <option value="STATUS">Status</option>
+                    <option value="STATUS">{copy.status}</option>
                     <option value="JSON_PATH">JSON path</option>
-                    <option value="RESPONSE_TIME">Response time</option>
+                    <option value="RESPONSE_TIME">{copy.responseTime}</option>
                   </select>
                   <input
                     disabled={assertion.type !== "JSON_PATH"}
@@ -652,9 +662,9 @@ function StepEditor({
                     }
                     className={smallInputClass}
                   >
-                    <option value="EQUALS">Equals</option>
-                    <option value="EXISTS">Exists</option>
-                    <option value="LT">Less than</option>
+                    <option value="EQUALS">{copy.equals}</option>
+                    <option value="EXISTS">{copy.exists}</option>
+                    <option value="LT">{copy.lessThan}</option>
                   </select>
                   <input
                     disabled={assertion.operator === "EXISTS"}
@@ -662,7 +672,7 @@ function StepEditor({
                     onChange={(event) =>
                       changeAssertion(step, assertionIndex, { value: event.target.value }, onChange)
                     }
-                    placeholder="Expected"
+                    placeholder={copy.expected}
                     className={smallInputClass}
                   />
                   <button
@@ -701,7 +711,7 @@ function StepEditor({
               className="mt-3 text-sm font-semibold text-mint"
             >
               <Plus size={14} className="mr-1 inline" />
-              Add assertion
+              {copy.addAssertion}
             </button>
           </div>
         </div>
@@ -908,3 +918,49 @@ const smallInputClass =
   "w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white outline-none placeholder:text-white/20 focus:border-mint/50 disabled:opacity-35";
 const iconButtonClass =
   "grid size-8 shrink-0 place-items-center rounded-full text-white/30 transition-colors hover:bg-white/8 hover:text-white";
+
+const builderCopy = {
+  en: {
+    edit: "Edit API journey", new: "New API journey",
+    title: "Model a real customer action.",
+    intro: "Add requests in execution order. Values extracted in one step can be reused later as",
+    name: "Journey name", nameExample: "Checkout flow", client: "Client",
+    selectClient: "Select client", description: "Description",
+    descriptionExample: "Login, create an order and verify its state",
+    runEvery: "Run every", minutes: "minutes", timeout: "Step timeout",
+    seconds: "seconds", requestSteps: "Request steps",
+    stopHelp: "Execution stops on the first failed assertion.",
+    addStep: "Add step", import: "Import", encryptedSecrets: "Encrypted secrets",
+    secretHelp: "Values are encrypted with AES-256-GCM and are never returned by the API.",
+    secretValue: "Secret value", addSecret: "Add secret",
+    update: "Update journey", save: "Save journey", requestUrl: "Request URL",
+    stepName: "Step name", method: "Method", headers: "Headers as JSON",
+    body: "JSON body", extractVariables: "Extract variables",
+    addExtraction: "Add extraction", assertions: "Assertions", status: "Status",
+    responseTime: "Response time", equals: "Equals", exists: "Exists",
+    lessThan: "Less than", expected: "Expected", addAssertion: "Add assertion",
+  },
+  vi: {
+    edit: "Chỉnh sửa hành trình API", new: "Tạo hành trình API",
+    title: "Mô phỏng một hành động thật của khách hàng.",
+    intro: "Thêm request theo thứ tự chạy. Dữ liệu lấy ở bước trước có thể dùng lại ở bước sau dưới dạng",
+    name: "Tên hành trình", nameExample: "Luồng thanh toán", client: "Khách hàng",
+    selectClient: "Chọn khách hàng", description: "Mô tả",
+    descriptionExample: "Đăng nhập, tạo đơn hàng và kiểm tra trạng thái",
+    runEvery: "Chu kỳ chạy", minutes: "phút", timeout: "Thời gian chờ mỗi bước",
+    seconds: "giây", requestSteps: "Các bước request",
+    stopHelp: "Quá trình dừng ở điều kiện kiểm tra thất bại đầu tiên.",
+    addStep: "Thêm bước", import: "Nhập file",
+    encryptedSecrets: "Dữ liệu bí mật được mã hóa",
+    secretHelp: "Giá trị được mã hóa AES-256-GCM và không bao giờ được API trả ngược lại.",
+    secretValue: "Giá trị bí mật", addSecret: "Thêm bí mật",
+    update: "Cập nhật hành trình", save: "Lưu hành trình",
+    requestUrl: "URL của request", stepName: "Tên bước", method: "Phương thức",
+    headers: "Header dạng JSON", body: "Nội dung JSON",
+    extractVariables: "Lấy biến từ response", addExtraction: "Thêm dữ liệu cần lấy",
+    assertions: "Điều kiện kiểm tra", status: "Trạng thái HTTP",
+    responseTime: "Thời gian phản hồi", equals: "Bằng", exists: "Tồn tại",
+    lessThan: "Nhỏ hơn", expected: "Giá trị mong đợi",
+    addAssertion: "Thêm điều kiện",
+  },
+} as const;

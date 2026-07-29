@@ -56,6 +56,16 @@ export type JourneyRun = {
   durationMs: number | null;
   failedStep: number | null;
   errorMessage: string | null;
+  deployment: {
+    id: string;
+    commitSha: string;
+    branch: string | null;
+    repository: string | null;
+    actor: string | null;
+    environment: string;
+    provider: string;
+    createdAt: string;
+  } | null;
   startedAt: string;
   finishedAt: string | null;
   stepResults: Array<{
@@ -66,6 +76,26 @@ export type JourneyRun = {
     isSuccess: boolean;
     errorMessage: string | null;
     extracted: Record<string, unknown> | null;
+    errorType:
+      | "NETWORK"
+      | "TIMEOUT"
+      | "STATUS"
+      | "ASSERTION"
+      | "EXTRACTION"
+      | "VARIABLE"
+      | "SECURITY"
+      | "RESPONSE_PARSE"
+      | "UNKNOWN"
+      | null;
+    requestUrl: string | null;
+    requestMethod: string | null;
+    requestHeaders: Record<string, unknown> | null;
+    requestBody: string | null;
+    responseHeaders: Record<string, unknown> | null;
+    responseBody: string | null;
+    responseSizeBytes: number | null;
+    curlCommand: string | null;
+    baselineDiff: Array<{ path: string; before: unknown; after: unknown }> | null;
   }>;
 };
 

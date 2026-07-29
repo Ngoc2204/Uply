@@ -59,6 +59,16 @@ export class ApiJourneysController {
     return this.journeys.list(workspaceId);
   }
 
+  @Get('deployment-webhook')
+  getDeploymentWebhook(@Param('workspaceId') workspaceId: string) {
+    return this.journeys.getDeploymentWebhook(workspaceId);
+  }
+
+  @Post('deployment-webhook/rotate')
+  rotateDeploymentWebhook(@Param('workspaceId') workspaceId: string) {
+    return this.journeys.rotateDeploymentWebhook(workspaceId);
+  }
+
   @Get('api-journeys/:journeyId')
   getById(
     @Param('workspaceId') workspaceId: string,

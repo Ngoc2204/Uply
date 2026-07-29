@@ -12,11 +12,20 @@ import {
 } from './journey-engine';
 import { SsrfService } from './ssrf.service';
 import { decryptJourneySecret } from './journey-crypto';
+import {
+  buildCurl,
+  classifyJourneyError,
+  diffEvidence,
+  redactUrl,
+  redactValue,
+  safeBody,
+} from './journey-evidence';
 
 type JourneyJobData = {
   journeyId: string;
   workspaceId: string;
   scheduledAt: string;
+  deploymentId?: string;
 };
 
 @Processor('api-journeys')
@@ -33,7 +42,7 @@ export class JourneyProcessor extends WorkerHost {
   }
 
   async process(job: Job<JourneyJobData>) {
-    const { journeyId, workspaceId, scheduledAt } = job.data;
+    const { journeyId, workspaceId, scheduledAt, deploymentId } = job.data;
     const db = await this.database.getClient();
     const journey = await db.apiJourney.findFirst({
       where: { id: journeyId, workspaceId },
@@ -51,7 +60,12 @@ export class JourneyProcessor extends WorkerHost {
     if (existing) return;
 
     const run = await db.apiJourneyRun.create({
-      data: { journeyId, workspaceId, startedAt: new Date(scheduledAt) },
+      data: {
+        journeyId,
+        workspaceId,
+        startedAt: new Date(scheduledAt),
+        deploymentId,
+      },
     });
     const variables: Record<string, unknown> = Object.fromEntries(
       journey.secrets.map((secret) => [
@@ -59,6 +73,7 @@ export class JourneyProcessor extends WorkerHost {
         decryptJourneySecret(secret),
       ]),
     );
+    const secretValues = Object.values(variables).map(String);
     const journeyStart = Date.now();
     let failedStep: number | undefined;
     let journeyError: string | undefined;
@@ -68,19 +83,28 @@ export class JourneyProcessor extends WorkerHost {
       let statusCode: number | undefined;
       let extracted: Record<string, unknown> = {};
       let errorMessage: string | undefined;
+      let requestUrl: string | undefined;
+      let requestHeaders: Record<string, string> = {};
+      let requestBody: string | undefined;
+      let responseHeaders: Record<string, string> = {};
+      let responseBody: string | undefined;
+      let responseSizeBytes: number | undefined;
 
       try {
         const urlString = interpolate(step.url, variables);
+        requestUrl = urlString;
         const url = this.ssrf.validateUrl(urlString);
         await this.ssrf.resolveAndValidate(url.hostname);
         const headers = interpolate(
           (step.headers ?? {}) as Record<string, string>,
           variables,
         );
+        requestHeaders = headers;
         const body =
           step.body === null
             ? undefined
             : JSON.stringify(interpolate(step.body, variables));
+        requestBody = body;
         if (
           body &&
           !Object.keys(headers).some(
@@ -105,7 +129,11 @@ export class JourneyProcessor extends WorkerHost {
           clearTimeout(timeout);
         }
         statusCode = response.status;
-        const text = (await response.text()).slice(0, 1_000_000);
+        responseHeaders = Object.fromEntries(response.headers.entries());
+        const rawText = await response.text();
+        responseSizeBytes = Buffer.byteLength(rawText);
+        const text = rawText.slice(0, 1_000_000);
+        responseBody = text;
         let json: unknown;
         try {
           json = text ? JSON.parse(text) : null;
@@ -135,6 +163,43 @@ export class JourneyProcessor extends WorkerHost {
         journeyError = `${step.name}: ${errorMessage}`;
       }
 
+      const sanitizedUrl = redactUrl(requestUrl ?? step.url, secretValues);
+      const sanitizedHeaders = redactValue(
+        requestHeaders,
+        secretValues,
+      ) as Record<string, unknown>;
+      const sanitizedRequestBody = safeBody(requestBody, secretValues);
+      const sanitizedResponseBody = safeBody(responseBody, secretValues);
+      const sanitizedResponseHeaders = redactValue(
+        responseHeaders,
+        secretValues,
+      ) as Record<string, unknown>;
+      let baselineDiff: ReturnType<typeof diffEvidence> = [];
+      if (errorMessage && sanitizedResponseBody) {
+        const baseline = await db.apiJourneyStepResult.findFirst({
+          where: { stepId: step.id, isSuccess: true, responseBody: { not: null } },
+          orderBy: { createdAt: 'desc' },
+          select: { responseBody: true },
+        });
+        if (baseline?.responseBody) {
+          try {
+            baselineDiff = diffEvidence(
+              JSON.parse(baseline.responseBody),
+              JSON.parse(sanitizedResponseBody),
+            );
+          } catch {
+            if (baseline.responseBody !== sanitizedResponseBody)
+              baselineDiff = [
+                {
+                  path: '$',
+                  before: baseline.responseBody.slice(0, 500),
+                  after: sanitizedResponseBody.slice(0, 500),
+                },
+              ];
+          }
+        }
+      }
+
       await db.apiJourneyStepResult.create({
         data: {
           runId: run.id,
@@ -144,7 +209,24 @@ export class JourneyProcessor extends WorkerHost {
           responseTimeMs: Date.now() - stepStart,
           isSuccess: !errorMessage,
           errorMessage,
+          errorType: errorMessage
+            ? classifyJourneyError(errorMessage, statusCode)
+            : null,
           extracted: extracted as Prisma.InputJsonValue,
+          requestUrl: sanitizedUrl,
+          requestMethod: step.method,
+          requestHeaders: sanitizedHeaders as Prisma.InputJsonValue,
+          requestBody: sanitizedRequestBody,
+          responseHeaders: sanitizedResponseHeaders as Prisma.InputJsonValue,
+          responseBody: sanitizedResponseBody,
+          responseSizeBytes,
+          curlCommand: buildCurl(
+            step.method,
+            sanitizedUrl,
+            sanitizedHeaders,
+            sanitizedRequestBody,
+          ),
+          baselineDiff: baselineDiff as unknown as Prisma.InputJsonValue,
         },
       });
       if (errorMessage) break;

@@ -16,6 +16,9 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useWorkspace } from "@/lib/workspace-context";
+import { useLanguage } from "@/lib/language-context";
+import { journeyCopy } from "@/lib/journey-copy";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import {
   apiRequest,
   type ApiJourney,
@@ -24,26 +27,25 @@ import {
 
 const statusStyle: Record<
   Exclude<JourneyStatus, null>,
-  { label: string; icon: typeof CheckCircle2; className: string }
+  { icon: typeof CheckCircle2; className: string }
 > = {
   PASSED: {
-    label: "Passing",
     icon: CheckCircle2,
     className: "bg-emerald-400/10 text-emerald-300",
   },
   FAILED: {
-    label: "Failed",
     icon: XCircle,
     className: "bg-red-400/10 text-red-300",
   },
   RUNNING: {
-    label: "Running",
     icon: LoaderCircle,
     className: "bg-amber-400/10 text-amber-200",
   },
 };
 
 export function JourneysClient() {
+  const { lang } = useLanguage();
+  const copy = journeyCopy(lang);
   const { currentWorkspace } = useWorkspace();
   const [journeys, setJourneys] = useState<ApiJourney[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,10 +57,10 @@ export function JourneysClient() {
     )
       .then(setJourneys)
       .catch((caught: unknown) =>
-        setError(caught instanceof Error ? caught.message : "Unable to load"),
+        setError(caught instanceof Error ? caught.message : copy.loadError),
       )
       .finally(() => setLoading(false));
-  }, [currentWorkspace]);
+  }, [currentWorkspace, copy.loadError]);
 
   const passed = journeys.filter((journey) => journey.lastStatus === "PASSED").length;
   const failed = journeys.filter((journey) => journey.lastStatus === "FAILED").length;
@@ -85,13 +87,16 @@ export function JourneysClient() {
             </span>
             Uply
           </Link>
-          <Link
-            href="/dashboard"
-            className="flex items-center gap-2 text-sm text-white/50 transition-colors hover:text-white"
-          >
-            <ArrowLeft size={15} />
-            Dashboard
-          </Link>
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher />
+            <Link
+              href="/dashboard"
+              className="flex items-center gap-2 text-sm text-white/50 transition-colors hover:text-white"
+            >
+              <ArrowLeft size={15} />
+              {copy.backDashboard}
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -102,11 +107,10 @@ export function JourneysClient() {
               {currentWorkspace?.name ?? "Workspace"}
             </p>
             <h1 className="mt-3 max-w-5xl text-[clamp(2.8rem,6vw,5.6rem)] font-bold leading-[0.93] tracking-[-0.06em]">
-              Monitor the business flow, not only the status code.
+              {copy.title}
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-7 text-white/42">
-              Chain authenticated requests, pass values between steps and catch
-              broken outcomes even when every endpoint returns 200.
+              {copy.intro}
             </p>
           </div>
           <Link
@@ -114,7 +118,7 @@ export function JourneysClient() {
             className="inline-flex items-center justify-center gap-2 rounded-full bg-mint px-5 py-3 font-bold text-ink transition-transform hover:scale-[1.03]"
           >
             <Plus size={17} />
-            Build journey
+            {copy.build}
           </Link>
         </section>
 
@@ -122,34 +126,34 @@ export function JourneysClient() {
           <Metric
             className="md:col-span-4"
             icon={Route}
-            label="Journeys"
+            label={copy.total}
             value={journeys.length}
           />
           <Metric
             className="md:col-span-4"
             icon={ShieldCheck}
-            label="Passing"
+            label={copy.passing}
             value={passed}
             accent="text-emerald-300"
           />
           <Metric
             className="md:col-span-4"
             icon={XCircle}
-            label="Need attention"
+            label={copy.attention}
             value={failed}
             accent={failed ? "text-red-300" : "text-white"}
           />
           <Metric
             className="md:col-span-8"
             icon={CircleDot}
-            label="Business assertions"
-            value="Status · JSON value · latency"
+            label={copy.assertions}
+            value={copy.assertionsValue}
             compact
           />
           <Metric
             className="md:col-span-4"
             icon={Clock3}
-            label="Average duration"
+            label={copy.average}
             value={average === null ? "—" : `${average} ms`}
             compact
           />
@@ -159,10 +163,10 @@ export function JourneysClient() {
           <div className="flex items-end justify-between">
             <div>
               <h2 className="text-2xl font-bold tracking-[-0.035em]">
-                API journeys
+                {copy.journeys}
               </h2>
               <p className="mt-1 text-sm text-white/35">
-                Scheduled end-to-end checks for this workspace.
+                {copy.scheduled}
               </p>
             </div>
           </div>
@@ -179,17 +183,16 @@ export function JourneysClient() {
             <div className="mt-6 grid min-h-72 place-items-center rounded-[1.5rem] border border-dashed border-white/12 bg-white/[0.025] p-8 text-center">
               <div className="max-w-md">
                 <Route className="mx-auto text-mint" />
-                <h3 className="mt-4 text-xl font-bold">No journeys yet</h3>
+                <h3 className="mt-4 text-xl font-bold">{copy.none}</h3>
                 <p className="mt-2 text-sm leading-6 text-white/40">
-                  Start with login, extract a token, call a protected endpoint
-                  and assert the business result.
+                  {copy.noneHelp}
                 </p>
               </div>
             </div>
           ) : (
             <div className="mt-6 grid grid-cols-1 gap-3 lg:grid-cols-2">
               {journeys.map((journey) => (
-                <JourneyCard key={journey.id} journey={journey} />
+                <JourneyCard key={journey.id} journey={journey} copy={copy} />
               ))}
             </div>
           )}
@@ -233,7 +236,13 @@ function Metric({
   );
 }
 
-function JourneyCard({ journey }: { journey: ApiJourney }) {
+function JourneyCard({
+  journey,
+  copy,
+}: {
+  journey: ApiJourney;
+  copy: ReturnType<typeof journeyCopy>;
+}) {
   const cfg = journey.lastStatus ? statusStyle[journey.lastStatus] : null;
   const Icon = cfg?.icon ?? CircleDot;
   return (
@@ -247,7 +256,8 @@ function JourneyCard({ journey }: { journey: ApiJourney }) {
             {journey.name}
           </p>
           <p className="mt-1 text-sm text-white/35">
-            {journey.client?.name ?? "Client"} · {journey._count?.steps ?? 0} steps
+            {journey.client?.name ?? copy.client} · {journey._count?.steps ?? 0}{" "}
+            {copy.steps}
           </p>
         </div>
         <ArrowUpRight
@@ -265,11 +275,11 @@ function JourneyCard({ journey }: { journey: ApiJourney }) {
             size={13}
             className={journey.lastStatus === "RUNNING" ? "animate-spin" : ""}
           />
-          {cfg?.label ?? "Never run"}
+          {journey.lastStatus ? copy.statuses[journey.lastStatus] : copy.never}
         </span>
         <span className="text-xs text-white/30">
           {journey.lastDurationMs === null
-            ? `Every ${journey.intervalSeconds}s`
+            ? `${copy.every} ${journey.intervalSeconds}s`
             : `${journey.lastDurationMs} ms`}
         </span>
       </div>

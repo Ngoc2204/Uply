@@ -89,9 +89,9 @@ export class DispatcherService {
     const db = await this.database.getClient();
     try {
       const journeys = await db.$queryRawUnsafe<
-        Array<{ id: string; workspaceId: string; intervalSeconds: number }>
+        Array<{ id: string; workspaceId: string; intervalSeconds: number; pendingDeploymentId: string | null }>
       >(
-        `SELECT id, "workspaceId", "intervalSeconds"
+        `SELECT id, "workspaceId", "intervalSeconds", "pendingDeploymentId"
          FROM "ApiJourney"
          WHERE "isActive" = true
            AND ("nextRunAt" IS NULL OR "nextRunAt" <= NOW())
@@ -107,6 +107,7 @@ export class DispatcherService {
           where: { id: journey.id },
           data: {
             nextRunAt: new Date(now.getTime() + journey.intervalSeconds * 1000),
+            pendingDeploymentId: null,
           },
         });
         jobs.push({
@@ -115,6 +116,7 @@ export class DispatcherService {
             journeyId: journey.id,
             workspaceId: journey.workspaceId,
             scheduledAt,
+            deploymentId: journey.pendingDeploymentId ?? undefined,
           },
           opts: {
             jobId: `journey-${journey.id}-${scheduledAt}`,

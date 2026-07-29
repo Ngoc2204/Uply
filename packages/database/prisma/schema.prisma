@@ -45,6 +45,18 @@ enum JourneyRunStatus {
   FAILED
 }
 
+enum JourneyErrorType {
+  NETWORK
+  TIMEOUT
+  STATUS
+  ASSERTION
+  EXTRACTION
+  VARIABLE
+  SECURITY
+  RESPONSE_PARSE
+  UNKNOWN
+}
+
 model User {
   id           String            @id @default(cuid())
   email        String            @unique
@@ -67,6 +79,8 @@ model Workspace {
   notificationChannels NotificationChannel[]
   auditLogs AuditLog[]
   apiJourneys ApiJourney[]
+  deploymentEvents DeploymentEvent[]
+  deployWebhookTokenHash String?
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 }
@@ -130,6 +144,7 @@ model ApiJourney {
   nextRunAt            DateTime?
   lastStatus           JourneyRunStatus?
   lastDurationMs       Int?
+  pendingDeploymentId  String?
   workspace            Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   client               Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
   steps                ApiJourneyStep[]
@@ -186,14 +201,35 @@ model ApiJourneyRun {
   durationMs   Int?
   failedStep   Int?
   errorMessage String?
+  deploymentId String?
   startedAt    DateTime         @default(now())
   finishedAt   DateTime?
   journey      ApiJourney       @relation(fields: [journeyId], references: [id], onDelete: Cascade)
   stepResults  ApiJourneyStepResult[]
   deliveries  NotificationDelivery[]
+  deployment  DeploymentEvent? @relation(fields: [deploymentId], references: [id], onDelete: SetNull)
 
   @@index([journeyId, startedAt])
   @@index([workspaceId, startedAt])
+  @@index([deploymentId])
+}
+
+model DeploymentEvent {
+  id          String          @id @default(cuid())
+  workspaceId String
+  commitSha   String
+  branch      String?
+  repository  String?
+  actor       String?
+  environment String          @default("production")
+  provider    String          @default("custom")
+  externalId  String?
+  metadata    Json?
+  workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  journeyRuns ApiJourneyRun[]
+  createdAt   DateTime        @default(now())
+
+  @@index([workspaceId, createdAt])
 }
 
 model ApiJourneyStepResult {
@@ -205,7 +241,17 @@ model ApiJourneyStepResult {
   responseTimeMs Int?
   isSuccess      Boolean
   errorMessage   String?
+  errorType      JourneyErrorType?
   extracted      Json?
+  requestUrl     String?
+  requestMethod  String?
+  requestHeaders Json?
+  requestBody    String?
+  responseHeaders Json?
+  responseBody   String?
+  responseSizeBytes Int?
+  curlCommand    String?
+  baselineDiff   Json?
   run            ApiJourneyRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
   step           ApiJourneyStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
   createdAt      DateTime       @default(now())
