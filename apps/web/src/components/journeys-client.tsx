@@ -1,7 +1,5 @@
 "use client";
 
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
 import {
   Activity,
   ArrowLeft,
@@ -16,7 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useWorkspace } from "@/lib/workspace-context";
 import {
   apiRequest,
@@ -50,21 +48,6 @@ export function JourneysClient() {
   const [journeys, setJourneys] = useState<ApiJourney[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const scope = useRef<HTMLElement>(null);
-
-  useGSAP(
-    () => {
-      gsap.from("[data-journey-reveal]", {
-        y: 18,
-        opacity: 0,
-        duration: 0.65,
-        stagger: 0.07,
-        ease: "power3.out",
-      });
-    },
-    { scope, dependencies: [loading] },
-  );
-
   useEffect(() => {
     if (!currentWorkspace) return;
     apiRequest<ApiJourney[]>(
@@ -90,10 +73,7 @@ export function JourneysClient() {
     : null;
 
   return (
-    <main
-      ref={scope}
-      className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#0d110e] text-white"
-    >
+    <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#0d110e] text-white">
       <header className="border-b border-white/8 bg-ink/85 px-5 backdrop-blur-xl md:px-8">
         <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between">
           <Link
@@ -116,10 +96,7 @@ export function JourneysClient() {
       </header>
 
       <div className="mx-auto max-w-[1320px] px-5 py-10 md:px-8 md:py-14">
-        <section
-          data-journey-reveal
-          className="grid items-end gap-8 lg:grid-cols-[1fr_auto]"
-        >
+        <section className="grid items-end gap-8 lg:grid-cols-[1fr_auto]">
           <div className="max-w-5xl">
             <p className="font-medium text-mint">
               {currentWorkspace?.name ?? "Workspace"}
@@ -141,10 +118,7 @@ export function JourneysClient() {
           </Link>
         </section>
 
-        <section
-          data-journey-reveal
-          className="mt-12 grid grid-flow-dense grid-cols-1 overflow-hidden rounded-[1.5rem] border border-white/10 md:grid-cols-12"
-        >
+        <section className="mt-12 grid grid-flow-dense grid-cols-1 overflow-hidden rounded-[1.5rem] border border-white/10 md:grid-cols-12">
           <Metric
             className="md:col-span-4"
             icon={Route}
@@ -181,7 +155,7 @@ export function JourneysClient() {
           />
         </section>
 
-        <section data-journey-reveal className="mt-12">
+        <section className="mt-12">
           <div className="flex items-end justify-between">
             <div>
               <h2 className="text-2xl font-bold tracking-[-0.035em]">
