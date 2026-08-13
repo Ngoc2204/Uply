@@ -130,9 +130,9 @@ export const translations = {
       backHome: "Back to home",
       welcomeBack: "Great to see you again, {name}.",
       accountSecure: "Your account and secure login session are active.",
-      addMonitorButton: "Add Monitor (Coming Soon)",
+      addMonitorButton: "Add Monitor",
       setupDescription:
-        "Authentication is complete. Creating and scheduling actual monitors is the next product milestone.",
+        "Add a website or API endpoint to start monitoring it from this workspace.",
     },
   },
 
@@ -265,9 +265,9 @@ export const translations = {
       backHome: "Quay lại trang chủ",
       welcomeBack: "Rất vui được gặp lại, {name}.",
       accountSecure: "Tài khoản và phiên đăng nhập bảo mật của bạn đang hoạt động.",
-      addMonitorButton: "Sắp có tính năng thêm monitor",
+      addMonitorButton: "Thêm Monitor",
       setupDescription:
-        "Xác thực đã hoàn tất. Tạo và lên lịch monitor thực tế là mốc sản phẩm tiếp theo.",
+        "Thêm website hoặc endpoint API để bắt đầu giám sát trong workspace này.",
     },
   },
 } as const;

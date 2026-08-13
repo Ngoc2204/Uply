@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
-  Activity,
   ArrowLeft,
   CheckCircle,
   Clock,
@@ -80,6 +79,7 @@ export function MonitorDetailClient({ monitorId }: { monitorId: string }) {
 
   useEffect(() => {
     if (!currentWorkspace) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
 
     const token = localStorage.getItem("uply_access_token");

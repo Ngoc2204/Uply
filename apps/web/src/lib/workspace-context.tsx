@@ -41,8 +41,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (response.ok) {
-          const data = await response.json();
-          const workspacesList = data.map((m: any) => m.workspace);
+          const data = (await response.json()) as Array<{ workspace: Workspace }>;
+          const workspacesList = data.map((membership) => membership.workspace);
           setWorkspaces(workspacesList);
           if (workspacesList.length > 0) {
             setCurrentWorkspaceState(workspacesList[0]);

@@ -1,11 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 
 type AuthMode = "login" | "register";
+
+type AuthResponse = {
+  accessToken?: string;
+  message?: string | string[];
+};
 
 function getErrorMessage(value: unknown, lang: "en" | "vi") {
   if (value && typeof value === "object" && "message" in value) {
@@ -23,6 +28,14 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    // Never leave credentials in the address bar or browser history if the
+    // page was opened with a legacy query-string login link.
+    if (window.location.search) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,7 +56,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result = (await response.json().catch(() => null)) as any;
+      const result = (await response.json().catch(() => null)) as AuthResponse | null;
       if (!response.ok) {
         throw new Error(getErrorMessage(result, lang));
       }
@@ -62,7 +75,12 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form
+      method="post"
+      action={mode === "login" ? "/login" : "/register"}
+      onSubmit={handleSubmit}
+      className="space-y-4"
+    >
       {isRegister && (
         <label className="block">
           <span className="mb-2 block text-sm font-medium text-white/65">

@@ -28,6 +28,8 @@ export default function Home() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
+    // localStorage is only available after hydration in this client component.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLoggedIn(!!localStorage.getItem("uply_access_token"));
   }, []);
 

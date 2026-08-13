@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   Activity,
-  ArrowRight,
   Bell,
   CheckCircle,
   Clock,
@@ -91,6 +90,7 @@ export function DashboardClient() {
 
   useEffect(() => {
     if (!currentWorkspace) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMonitorsLoading(true);
     const token = localStorage.getItem("uply_access_token");
     fetch(`/api/v1/workspaces/${currentWorkspace.id}/monitors`, {

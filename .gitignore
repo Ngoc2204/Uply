@@ -13,3 +13,5 @@ packages/database/src/generated/
 !.env.*.example
 .DS_Store
 Thumbs.db
+.chrome-cdp2/
+.tmp-*.png
