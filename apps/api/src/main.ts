@@ -20,5 +20,11 @@ async function bootstrap() {
   SwaggerModule.setup('api/docs', app, document);
 
   await app.listen(process.env.API_PORT ?? 4000);
+
+  // Hosts without a background worker service run it inside the API process.
+  if (process.env.RUN_WORKER === 'true') {
+    const { startWorker } = await import('@uply/worker');
+    await startWorker();
+  }
 }
 void bootstrap();

@@ -99,7 +99,34 @@ Apply database migrations before starting the updated services:
 pnpm --filter @uply/database migrate:deploy
 ```
 
-## Production deployment
+## Live demo on Render and Vercel
+
+The web app runs on Vercel and the API on a free Render web service. Render has
+no free background workers, so `RUN_WORKER=true` starts the worker inside the API
+process. The two remain separate processes everywhere else.
+
+Render (`uply-api`):
+
+```text
+Build: pnpm install --frozen-lockfile && pnpm --filter @uply/database build && pnpm --filter @uply/api build
+Start: pnpm --filter @uply/database migrate:deploy && pnpm --filter @uply/api start:prod
+```
+
+| Variable | Where | Value |
+| --- | --- | --- |
+| `DATABASE_URL` | Render | PostgreSQL connection URL |
+| `REDIS_URL` | Render | Redis URL; use the `noeviction` policy |
+| `RUN_WORKER` | Render | `true` |
+| `JWT_ACCESS_SECRET`, `JOURNEY_ENCRYPTION_KEY` | Render | At least 32 random characters each |
+| `WEB_ORIGIN` | Render | URL of the web app |
+| `COOKIE_SECURE` | Render | `true` |
+| `API_ORIGIN` | Vercel | URL of the API, read at build time |
+| `PROXY_SECRET` | Both | The same random value; lets the API rate-limit each visitor |
+
+A free Render service sleeps after 15 minutes without traffic, and monitoring
+stops with it. It also blocks SMTP ports, so alert emails are not delivered there.
+
+## Production deployment with Docker Compose
 
 The production stack exposes only Caddy on port 80. PostgreSQL and Redis stay on the private Compose network.
 

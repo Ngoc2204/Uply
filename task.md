@@ -67,7 +67,7 @@
 - [x] Fix tests (scrypt→argon2, token→accessToken)
 - [x] Seed script: demo user, clients, monitors, portal user
 - [x] Docker Compose prod: Caddy proxy, PostgreSQL, Redis, API, Worker, Web
-- [x] Live deploy: http://159.65.129.140
+- [x] Live deploy: https://uply-web.vercel.app (web trên Vercel, API + worker trên Render)
 - [x] CI pipeline (GitHub Actions); deploy chạy tay bằng `deploy/deploy.sh`
 - [ ] Helmet, error shape thống nhất, structured log có requestId, `/health/ready`
 
