@@ -35,7 +35,11 @@ export class MonitorsController {
     @Body() input: CreateMonitorDto,
     @Req() request: Request,
   ) {
-    const monitor = await this.monitorsService.create(workspaceId, clientId, input);
+    const monitor = await this.monitorsService.create(
+      workspaceId,
+      clientId,
+      input,
+    );
     await this.audit.log({
       workspaceId,
       actorId: (request.user as any)?.sub,
@@ -102,7 +106,11 @@ export class MonitorsController {
     @Body() input: UpdateMonitorDto,
     @Req() request: Request,
   ) {
-    const monitor = await this.monitorsService.update(workspaceId, monitorId, input);
+    const monitor = await this.monitorsService.update(
+      workspaceId,
+      monitorId,
+      input,
+    );
     await this.audit.log({
       workspaceId,
       actorId: (request.user as any)?.sub,

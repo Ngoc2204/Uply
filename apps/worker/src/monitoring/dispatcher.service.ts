@@ -43,7 +43,13 @@ export class DispatcherService {
       const jobs: Array<{
         name: string;
         data: { monitorId: string; workspaceId: string; scheduledAt: string };
-        opts: { jobId: string; attempts: number; backoff: { type: string; delay: number }; removeOnComplete: number; removeOnFail: number };
+        opts: {
+          jobId: string;
+          attempts: number;
+          backoff: { type: string; delay: number };
+          removeOnComplete: number;
+          removeOnFail: number;
+        };
       }> = [];
 
       for (const m of monitors) {
@@ -89,7 +95,12 @@ export class DispatcherService {
     const db = await this.database.getClient();
     try {
       const journeys = await db.$queryRawUnsafe<
-        Array<{ id: string; workspaceId: string; intervalSeconds: number; pendingDeploymentId: string | null }>
+        Array<{
+          id: string;
+          workspaceId: string;
+          intervalSeconds: number;
+          pendingDeploymentId: string | null;
+        }>
       >(
         `SELECT id, "workspaceId", "intervalSeconds", "pendingDeploymentId"
          FROM "ApiJourney"

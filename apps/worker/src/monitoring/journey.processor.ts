@@ -177,7 +177,11 @@ export class JourneyProcessor extends WorkerHost {
       let baselineDiff: ReturnType<typeof diffEvidence> = [];
       if (errorMessage && sanitizedResponseBody) {
         const baseline = await db.apiJourneyStepResult.findFirst({
-          where: { stepId: step.id, isSuccess: true, responseBody: { not: null } },
+          where: {
+            stepId: step.id,
+            isSuccess: true,
+            responseBody: { not: null },
+          },
           orderBy: { createdAt: 'desc' },
           select: { responseBody: true },
         });

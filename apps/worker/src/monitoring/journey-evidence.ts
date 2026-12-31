@@ -17,7 +17,10 @@ export function redactValue(
   if (typeof value === 'string') {
     return secretValues
       .filter(Boolean)
-      .reduce((result, secret) => result.split(secret).join('[REDACTED]'), value);
+      .reduce(
+        (result, secret) => result.split(secret).join('[REDACTED]'),
+        value,
+      );
   }
   if (Array.isArray(value))
     return value.map((item) => redactValue(item, secretValues));
@@ -91,10 +94,7 @@ export function diffEvidence(
     typeof before === 'object' &&
     typeof after === 'object'
   ) {
-    const keys = new Set([
-      ...Object.keys(before as object),
-      ...Object.keys(after as object),
-    ]);
+    const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
     for (const key of keys)
       diffEvidence(
         (before as Record<string, unknown>)[key],

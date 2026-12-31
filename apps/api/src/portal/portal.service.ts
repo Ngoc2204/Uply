@@ -13,7 +13,11 @@ export class PortalService {
     });
   }
 
-  async getMonitorDetail(clientId: string, workspaceId: string, monitorId: string) {
+  async getMonitorDetail(
+    clientId: string,
+    workspaceId: string,
+    monitorId: string,
+  ) {
     const db = await this.database.getClient();
     const monitor = await db.monitor.findFirst({
       where: { id: monitorId, clientId, workspaceId },
@@ -23,7 +27,13 @@ export class PortalService {
     return monitor;
   }
 
-  async getChecks(clientId: string, workspaceId: string, monitorId: string, cursor?: string, limit = 30) {
+  async getChecks(
+    clientId: string,
+    workspaceId: string,
+    monitorId: string,
+    cursor?: string,
+    limit = 30,
+  ) {
     const db = await this.database.getClient();
     const monitor = await db.monitor.findFirst({
       where: { id: monitorId, clientId, workspaceId },

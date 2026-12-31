@@ -6,9 +6,7 @@ describe('AuthService password hashing (argon2)', () => {
 
     expect(hash).toMatch(/^\$argon2/);
     expect(hash).not.toContain('a-secure-password');
-    await expect(
-      argon2.verify(hash, 'a-secure-password'),
-    ).resolves.toBe(true);
+    await expect(argon2.verify(hash, 'a-secure-password')).resolves.toBe(true);
   });
 
   it('rejects an incorrect password', async () => {

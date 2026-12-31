@@ -16,9 +16,16 @@ export class PortalController {
   }
 
   @Get('monitors/:monitorId')
-  async getMonitor(@Param('monitorId') monitorId: string, @Req() request: Request) {
+  async getMonitor(
+    @Param('monitorId') monitorId: string,
+    @Req() request: Request,
+  ) {
     const client = (request as any).portalClient;
-    return this.portalService.getMonitorDetail(client.id, client.workspaceId, monitorId);
+    return this.portalService.getMonitorDetail(
+      client.id,
+      client.workspaceId,
+      monitorId,
+    );
   }
 
   @Get('monitors/:monitorId/checks')

@@ -4,7 +4,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DatabaseService } from '../database.service';
-import type { CreateClientDto, UpdateClientDto, ListClientsQueryDto } from './clients.dto';
+import type {
+  CreateClientDto,
+  UpdateClientDto,
+  ListClientsQueryDto,
+} from './clients.dto';
 
 @Injectable()
 export class ClientsService {
@@ -104,7 +108,8 @@ export class ClientsService {
 
     const data: any = {};
     if (input.name !== undefined) data.name = input.name.trim();
-    if (input.contact !== undefined) data.contact = input.contact.trim() || null;
+    if (input.contact !== undefined)
+      data.contact = input.contact.trim() || null;
     if (input.notes !== undefined) data.notes = input.notes.trim() || null;
 
     return db.client.update({

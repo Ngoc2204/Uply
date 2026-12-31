@@ -3,13 +3,20 @@ import { lookup } from 'node:dns/promises';
 import { URL } from 'node:url';
 
 const BLOCKED_CIDRS = [
-  '127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16',
-  '169.254.0.0/16', '224.0.0.0/4', '0.0.0.0/8',
+  '127.0.0.0/8',
+  '10.0.0.0/8',
+  '172.16.0.0/12',
+  '192.168.0.0/16',
+  '169.254.0.0/16',
+  '224.0.0.0/4',
+  '0.0.0.0/8',
 ];
 
 const BLOCKED_IPV6 = ['::1', 'fe80::/10', 'fc00::/7', 'fd00::/8'];
 
-const BLOCKED_PORTS = new Set([21, 22, 25, 53, 110, 143, 465, 587, 993, 995, 3306, 5432, 6379, 27017]);
+const BLOCKED_PORTS = new Set([
+  21, 22, 25, 53, 110, 143, 465, 587, 993, 995, 3306, 5432, 6379, 27017,
+]);
 
 @Injectable()
 export class SsrfService {
@@ -32,7 +39,11 @@ export class SsrfService {
       throw new SsrfError('Credentials in URL are not allowed');
     }
 
-    const port = parsed.port ? parseInt(parsed.port, 10) : (parsed.protocol === 'https:' ? 443 : 80);
+    const port = parsed.port
+      ? parseInt(parsed.port, 10)
+      : parsed.protocol === 'https:'
+        ? 443
+        : 80;
     if (BLOCKED_PORTS.has(port)) {
       throw new SsrfError(`Port ${port} is not allowed`);
     }

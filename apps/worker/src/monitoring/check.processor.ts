@@ -58,7 +58,9 @@ export class CheckProcessor extends WorkerHost {
     });
 
     if (existingCheck) {
-      this.logger.log(`Check already exists for monitor ${monitorId} at ${scheduledAt}, skipping`);
+      this.logger.log(
+        `Check already exists for monitor ${monitorId} at ${scheduledAt}, skipping`,
+      );
       return;
     }
 
@@ -105,15 +107,23 @@ export class CheckProcessor extends WorkerHost {
 
       if (!isSuccess) {
         const reasons: string[] = [];
-        if (!statusOk) reasons.push(`expected status ${monitor.expectedStatusCode}, got ${statusCode}`);
-        if (!keywordOk) reasons.push(`keyword "${monitor.expectedKeyword}" not found`);
+        if (!statusOk)
+          reasons.push(
+            `expected status ${monitor.expectedStatusCode}, got ${statusCode}`,
+          );
+        if (!keywordOk)
+          reasons.push(`keyword "${monitor.expectedKeyword}" not found`);
         errorMessage = reasons.join('; ');
       }
     } catch (err) {
       isSuccess = false;
       const msg = (err as Error).message;
       // Sanitize error - don't leak internal details
-      if (msg.includes('fetch failed') || msg.includes('ENOTFOUND') || msg.includes('ECONNREFUSED')) {
+      if (
+        msg.includes('fetch failed') ||
+        msg.includes('ENOTFOUND') ||
+        msg.includes('ECONNREFUSED')
+      ) {
         errorMessage = 'Connection failed';
       } else if (msg.includes('aborted') || msg.includes('timeout')) {
         errorMessage = 'Request timed out';
@@ -162,7 +172,7 @@ export class CheckProcessor extends WorkerHost {
         if (monitor.status === 'UNSTABLE' || monitor.status === 'PENDING') {
           updateData.status = 'UP';
         } else if (monitor.status === 'DOWN') {
-          const newSuccessCount = (monitor.consecutiveSuccesses + 1);
+          const newSuccessCount = monitor.consecutiveSuccesses + 1;
           if (newSuccessCount >= monitor.recoveryThreshold) {
             updateData.status = 'UP';
             const resolved = await tx.incident.updateMany({
@@ -192,7 +202,7 @@ export class CheckProcessor extends WorkerHost {
         updateData.consecutiveSuccesses = 0;
 
         if (monitor.status === 'UP' || monitor.status === 'PENDING') {
-          const newFailCount = (monitor.consecutiveFailures + 1);
+          const newFailCount = monitor.consecutiveFailures + 1;
           if (newFailCount >= monitor.failureThreshold) {
             updateData.status = 'DOWN';
             const existingIncident = await tx.incident.findFirst({

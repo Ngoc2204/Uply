@@ -12,7 +12,11 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { ClientsService } from './clients.service';
-import { CreateClientDto, UpdateClientDto, ListClientsQueryDto } from './clients.dto';
+import {
+  CreateClientDto,
+  UpdateClientDto,
+  ListClientsQueryDto,
+} from './clients.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { WorkspaceRbacGuard } from '../workspaces/workspace-rbac.guard';
 import { AuditService } from '../audit/audit.service';
@@ -66,7 +70,11 @@ export class ClientsController {
     @Body() input: UpdateClientDto,
     @Req() request: Request,
   ) {
-    const client = await this.clientsService.update(workspaceId, clientId, input);
+    const client = await this.clientsService.update(
+      workspaceId,
+      clientId,
+      input,
+    );
     await this.audit.log({
       workspaceId,
       actorId: (request.user as any)?.sub,

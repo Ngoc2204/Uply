@@ -34,9 +34,7 @@ export class AuditService {
     });
   }
 
-  private sanitize(
-    obj: Record<string, unknown>,
-  ): Record<string, unknown> {
+  private sanitize(obj: Record<string, unknown>): Record<string, unknown> {
     const sensitiveKeys = [
       'password',
       'passwordHash',
@@ -52,7 +50,11 @@ export class AuditService {
     for (const [key, value] of Object.entries(obj)) {
       if (sensitiveKeys.some((k) => key.toLowerCase().includes(k))) {
         result[key] = '[REDACTED]';
-      } else if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+      } else if (
+        typeof value === 'object' &&
+        value !== null &&
+        !Array.isArray(value)
+      ) {
         result[key] = this.sanitize(value as Record<string, unknown>);
       } else {
         result[key] = value;

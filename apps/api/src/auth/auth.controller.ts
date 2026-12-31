@@ -41,7 +41,11 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.auth.register(input, request.ip, request.headers['user-agent']);
+    const result = await this.auth.register(
+      input,
+      request.ip,
+      request.headers['user-agent'],
+    );
     this.setRefreshCookie(response, result.refreshToken);
     return { user: result.user, accessToken: result.accessToken };
   }
@@ -54,7 +58,11 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.auth.login(input, request.ip, request.headers['user-agent']);
+    const result = await this.auth.login(
+      input,
+      request.ip,
+      request.headers['user-agent'],
+    );
     this.setRefreshCookie(response, result.refreshToken);
     return { user: result.user, accessToken: result.accessToken };
   }
@@ -69,7 +77,11 @@ export class AuthController {
     if (!token) {
       throw new UnauthorizedException('Refresh token missing');
     }
-    const result = await this.auth.refresh(token, request.ip, request.headers['user-agent']);
+    const result = await this.auth.refresh(
+      token,
+      request.ip,
+      request.headers['user-agent'],
+    );
     this.setRefreshCookie(response, result.refreshToken);
     return { accessToken: result.accessToken };
   }
@@ -85,7 +97,7 @@ export class AuthController {
   @HttpCode(204)
   async logout(
     @Req() request: Request,
-    @Res({ passthrough: true }) response: Response
+    @Res({ passthrough: true }) response: Response,
   ) {
     const token = readCookie(request, REFRESH_COOKIE);
     if (token) {

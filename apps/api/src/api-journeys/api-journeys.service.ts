@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Prisma } from '@uply/database';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { DatabaseService } from '../database.service';
@@ -180,7 +184,11 @@ export class ApiJourneysService {
         where: { workspaceId, isActive: true },
         data: { nextRunAt: new Date(), pendingDeploymentId: deployment.id },
       });
-      return { accepted: true, deploymentId: deployment.id, journeysTriggered: triggered.count };
+      return {
+        accepted: true,
+        deploymentId: deployment.id,
+        journeysTriggered: triggered.count,
+      };
     });
   }
 

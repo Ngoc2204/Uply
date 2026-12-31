@@ -24,11 +24,19 @@ describe('Tenant Isolation (e2e)', () => {
     // 1. Create User A and User B
     const userA = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email: 'user_a@uply.test', password: 'password123', displayName: 'User A' });
-    
+      .send({
+        email: 'user_a@uply.test',
+        password: 'password123',
+        displayName: 'User A',
+      });
+
     const userB = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email: 'user_b@uply.test', password: 'password123', displayName: 'User B' });
+      .send({
+        email: 'user_b@uply.test',
+        password: 'password123',
+        displayName: 'User B',
+      });
 
     // 2. Extract tokens
     const tokenA = userA.body.accessToken;
@@ -38,7 +46,7 @@ describe('Tenant Isolation (e2e)', () => {
     const workspacesResponse = await request(app.getHttpServer())
       .get('/api/v1/workspaces')
       .set('Authorization', `Bearer ${tokenB}`);
-    
+
     expect(workspacesResponse.status).toBe(200);
     const workspaceB = workspacesResponse.body[0];
 
@@ -46,7 +54,7 @@ describe('Tenant Isolation (e2e)', () => {
     const crossTenantResponse = await request(app.getHttpServer())
       .get(`/api/v1/workspaces/${workspaceB.id}`)
       .set('Authorization', `Bearer ${tokenA}`);
-    
+
     // 5. Assert it's blocked (Forbidden or Unauthorized)
     expect(crossTenantResponse.status).toBe(403);
   });

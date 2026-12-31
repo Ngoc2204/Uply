@@ -19,9 +19,9 @@ describe('journey evidence', () => {
 
   it('classifies actionable failures', () => {
     expect(classifyJourneyError('Request timed out')).toBe('TIMEOUT');
-    expect(classifyJourneyError('STATUS: expected EQUALS 200, got 500', 500)).toBe(
-      'STATUS',
-    );
+    expect(
+      classifyJourneyError('STATUS: expected EQUALS 200, got 500', 500),
+    ).toBe('STATUS');
   });
 
   it('produces a compact baseline diff', () => {

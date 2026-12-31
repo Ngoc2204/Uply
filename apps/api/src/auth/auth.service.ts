@@ -67,8 +67,15 @@ export class AuthService {
       return createdUser;
     });
 
-    const accessToken = this.jwtService.sign({ sub: user.id, email: user.email });
-    const refreshToken = await this.createRefreshSession(user.id, ipAddress, userAgent);
+    const accessToken = this.jwtService.sign({
+      sub: user.id,
+      email: user.email,
+    });
+    const refreshToken = await this.createRefreshSession(
+      user.id,
+      ipAddress,
+      userAgent,
+    );
 
     return { user, accessToken, refreshToken };
   }
@@ -91,8 +98,15 @@ export class AuthService {
       createdAt: user.createdAt,
     };
 
-    const accessToken = this.jwtService.sign({ sub: user.id, email: user.email });
-    const refreshToken = await this.createRefreshSession(user.id, ipAddress, userAgent);
+    const accessToken = this.jwtService.sign({
+      sub: user.id,
+      email: user.email,
+    });
+    const refreshToken = await this.createRefreshSession(
+      user.id,
+      ipAddress,
+      userAgent,
+    );
 
     return {
       user: safeUser,
@@ -101,18 +115,23 @@ export class AuthService {
     };
   }
 
-  async refresh(refreshTokenStr: string, ipAddress?: string, userAgent?: string) {
+  async refresh(
+    refreshTokenStr: string,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
     const database = await this.database.getClient();
     const hash = await this.hashToken(refreshTokenStr);
-    
+
     // In a real app we'd verify the exact tokenHash using argon2 if we saved a hash of the token
     // Wait, the prompt says "Refresh token is randomly generated, hash saved in DB (in RefreshSession)".
     // So we need to look up all active sessions and find the matching hash, or store the session ID in the cookie along with the token.
     // Easiest is: token = sessionId + '.' + randomBytes.
-    
+
     // We will decode the token to get sessionId.
     const parts = refreshTokenStr.split('.');
-    if (parts.length !== 2) throw new UnauthorizedException('Invalid refresh token');
+    if (parts.length !== 2)
+      throw new UnauthorizedException('Invalid refresh token');
     const [sessionId, tokenSecret] = parts;
 
     const session = await database.refreshSession.findUnique({
@@ -135,8 +154,15 @@ export class AuthService {
       data: { revokedAt: new Date() },
     });
 
-    const accessToken = this.jwtService.sign({ sub: session.user.id, email: session.user.email });
-    const newRefreshToken = await this.createRefreshSession(session.user.id, ipAddress, userAgent);
+    const accessToken = this.jwtService.sign({
+      sub: session.user.id,
+      email: session.user.email,
+    });
+    const newRefreshToken = await this.createRefreshSession(
+      session.user.id,
+      ipAddress,
+      userAgent,
+    );
 
     return {
       accessToken,
@@ -149,14 +175,20 @@ export class AuthService {
     const parts = refreshTokenStr.split('.');
     if (parts.length === 2) {
       const database = await this.database.getClient();
-      await database.refreshSession.update({
-        where: { id: parts[0] },
-        data: { revokedAt: new Date() },
-      }).catch(() => {});
+      await database.refreshSession
+        .update({
+          where: { id: parts[0] },
+          data: { revokedAt: new Date() },
+        })
+        .catch(() => {});
     }
   }
 
-  private async createRefreshSession(userId: string, ipAddress?: string, userAgent?: string) {
+  private async createRefreshSession(
+    userId: string,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
     const database = await this.database.getClient();
     const tokenSecret = randomBytes(32).toString('hex');
     const tokenHash = await argon2.hash(tokenSecret);

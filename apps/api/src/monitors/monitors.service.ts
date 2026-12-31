@@ -17,11 +17,7 @@ type DbClient = Awaited<ReturnType<DatabaseService['getClient']>>;
 export class MonitorsService {
   constructor(private readonly database: DatabaseService) {}
 
-  async create(
-    workspaceId: string,
-    clientId: string,
-    input: CreateMonitorDto,
-  ) {
+  async create(workspaceId: string, clientId: string, input: CreateMonitorDto) {
     const db = await this.database.getClient();
 
     const client = await db.client.findFirst({
@@ -141,7 +137,8 @@ export class MonitorsService {
       }),
     ]);
 
-    const uptime = total > 0 ? Math.round((successful / total) * 10000) / 100 : null;
+    const uptime =
+      total > 0 ? Math.round((successful / total) * 10000) / 100 : null;
 
     // Average response time
     const avgResult = await db.monitorCheck.aggregate({
@@ -160,7 +157,11 @@ export class MonitorsService {
     };
   }
 
-  async update(workspaceId: string, monitorId: string, input: UpdateMonitorDto) {
+  async update(
+    workspaceId: string,
+    monitorId: string,
+    input: UpdateMonitorDto,
+  ) {
     const db = await this.database.getClient();
     const monitor = await db.monitor.findFirst({
       where: { id: monitorId, workspaceId },
@@ -171,12 +172,17 @@ export class MonitorsService {
     if (input.name !== undefined) data.name = input.name.trim();
     if (input.url !== undefined) data.url = input.url.trim();
     if (input.method !== undefined) data.method = input.method;
-    if (input.expectedStatusCode !== undefined) data.expectedStatusCode = input.expectedStatusCode;
-    if (input.expectedKeyword !== undefined) data.expectedKeyword = input.expectedKeyword.trim() || null;
-    if (input.intervalSeconds !== undefined) data.intervalSeconds = input.intervalSeconds;
+    if (input.expectedStatusCode !== undefined)
+      data.expectedStatusCode = input.expectedStatusCode;
+    if (input.expectedKeyword !== undefined)
+      data.expectedKeyword = input.expectedKeyword.trim() || null;
+    if (input.intervalSeconds !== undefined)
+      data.intervalSeconds = input.intervalSeconds;
     if (input.timeoutMs !== undefined) data.timeoutMs = input.timeoutMs;
-    if (input.failureThreshold !== undefined) data.failureThreshold = input.failureThreshold;
-    if (input.recoveryThreshold !== undefined) data.recoveryThreshold = input.recoveryThreshold;
+    if (input.failureThreshold !== undefined)
+      data.failureThreshold = input.failureThreshold;
+    if (input.recoveryThreshold !== undefined)
+      data.recoveryThreshold = input.recoveryThreshold;
 
     return db.monitor.update({ where: { id: monitorId }, data });
   }
