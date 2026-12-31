@@ -54,33 +54,31 @@ export class NotificationProcessor extends WorkerHost {
       return;
     }
 
+    const entityId = incidentId ?? journeyRunId;
+    if (!entityId) throw new Error('Notification entity is required');
+    let lastError: Error | undefined;
+
     for (const channel of channels) {
-      const entityId = incidentId ?? journeyRunId;
-      if (!entityId) throw new Error('Notification entity is required');
       const deduplicationKey = `${eventType}:${entityId}:${channel.id}`;
 
-      // Check deduplication
-      const existing = await db.notificationDelivery.findUnique({
+      // One row per event and channel. A row that is not SENT is a previous
+      // attempt that failed, so a queue retry must pick it up again.
+      const delivery = await db.notificationDelivery.upsert({
         where: { deduplicationKey },
-      });
-
-      if (existing) {
-        this.logger.log(`Notification already delivered: ${deduplicationKey}`);
-        continue;
-      }
-
-      // Create delivery record
-      const delivery = await db.notificationDelivery.create({
-        data: {
+        update: {},
+        create: {
           channelId: channel.id,
           incidentId,
           journeyRunId,
           eventType,
           deduplicationKey,
-          status: 'PENDING',
-          attempts: 0,
         },
       });
+
+      if (delivery.status === 'SENT') {
+        this.logger.log(`Notification already delivered: ${deduplicationKey}`);
+        continue;
+      }
 
       // Send email
       try {
@@ -122,7 +120,9 @@ export class NotificationProcessor extends WorkerHost {
           where: { id: delivery.id },
           data: {
             status: 'SENT',
+            attempts: { increment: 1 },
             lastAttemptAt: new Date(),
+            errorMessage: null,
           },
         });
 
@@ -142,8 +142,11 @@ export class NotificationProcessor extends WorkerHost {
           },
         });
 
-        throw err; // BullMQ will retry
+        lastError = err as Error;
       }
     }
+
+    // Every channel got its attempt; throwing lets BullMQ retry the failed ones.
+    if (lastError) throw lastError;
   }
 }

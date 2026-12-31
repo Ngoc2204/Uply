@@ -1,9 +1,10 @@
 import { Processor, WorkerHost, InjectQueue } from '@nestjs/bullmq';
 import { Job, Queue } from 'bullmq';
 import { Injectable, Logger } from '@nestjs/common';
-import type { Prisma } from '@uply/database';
 import { DatabaseService } from '../database.service';
-import { SsrfService } from './ssrf.service';
+import { readLimitedText } from './http-body';
+import { nextMonitorState } from './monitor-state';
+import { SsrfError, SsrfService } from './ssrf.service';
 
 interface CheckJobData {
   monitorId: string;
@@ -11,10 +12,20 @@ interface CheckJobData {
   scheduledAt: string;
 }
 
-type TxClient = Omit<
-  Prisma.TransactionClient,
-  '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'
->;
+interface CheckTarget {
+  url: string;
+  method: string;
+  timeoutMs: number;
+  expectedStatusCode: number;
+  expectedKeyword: string | null;
+}
+
+interface CheckResult {
+  isSuccess: boolean;
+  statusCode?: number;
+  errorMessage?: string;
+  responseTimeMs: number;
+}
 
 @Processor('monitor-checks')
 @Injectable()
@@ -30,222 +41,163 @@ export class CheckProcessor extends WorkerHost {
   }
 
   async process(job: Job<CheckJobData>): Promise<void> {
-    const { monitorId, workspaceId, scheduledAt } = job.data;
+    const { monitorId, workspaceId } = job.data;
+    const checkedAt = new Date(job.data.scheduledAt);
     const db = await this.database.getClient();
 
-    // Fetch current monitor config
     const monitor = await db.monitor.findFirst({
       where: { id: monitorId, workspaceId },
     });
-
-    if (!monitor) {
-      this.logger.warn(`Monitor ${monitorId} not found, skipping`);
+    if (!monitor?.isActive) {
+      this.logger.log(`Monitor ${monitorId} is missing or paused, skipping`);
       return;
     }
 
-    // Skip if paused or inactive
-    if (monitor.status === 'PAUSED' || !monitor.isActive) {
-      this.logger.log(`Monitor ${monitorId} is paused, skipping`);
-      return;
-    }
-
-    // Idempotency: check if a check already exists for this scheduledAt
-    const existingCheck = await db.monitorCheck.findFirst({
-      where: {
-        monitorId,
-        checkedAt: new Date(scheduledAt),
-      },
+    // Avoids a pointless request when a job is redelivered. The unique index on
+    // (monitorId, checkedAt) below is what actually guarantees idempotency.
+    const alreadyChecked = await db.monitorCheck.findUnique({
+      where: { monitorId_checkedAt: { monitorId, checkedAt } },
+      select: { id: true },
     });
+    if (alreadyChecked) return;
 
-    if (existingCheck) {
-      this.logger.log(
-        `Check already exists for monitor ${monitorId} at ${scheduledAt}, skipping`,
-      );
-      return;
-    }
+    const result = await this.runCheck(monitor);
 
-    // Perform HTTP check
-    const startTime = Date.now();
-    let statusCode: number | undefined;
-    let errorMessage: string | undefined;
-    let isSuccess = false;
+    const event = await db.$transaction(async (tx) => {
+      // Serialise state changes per monitor, then re-read: the monitor may have
+      // been paused, edited or checked again while the request was in flight.
+      await tx.$queryRaw`SELECT id FROM "Monitor" WHERE id = ${monitorId} FOR UPDATE`;
+      const current = await tx.monitor.findUnique({ where: { id: monitorId } });
+      if (!current?.isActive) return null;
 
-    try {
-      const url = this.ssrf.validateUrl(monitor.url);
-      await this.ssrf.resolveAndValidate(url.hostname);
-
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), monitor.timeoutMs);
-
-      const response = await fetch(monitor.url, {
-        method: monitor.method,
-        signal: controller.signal,
-        redirect: 'follow',
+      const { count } = await tx.monitorCheck.createMany({
+        data: [
+          {
+            monitorId,
+            workspaceId,
+            statusCode: result.statusCode ?? null,
+            responseTimeMs: result.responseTimeMs,
+            isSuccess: result.isSuccess,
+            errorMessage: result.errorMessage,
+            checkedAt,
+          },
+        ],
+        skipDuplicates: true,
       });
+      if (count === 0) return null;
 
-      clearTimeout(timeoutId);
-
-      statusCode = response.status;
-
-      // Read limited body for keyword check
-      let body = '';
-      if (monitor.expectedKeyword) {
-        const text = await response.text();
-        body = text.slice(0, 10000);
-      }
-
-      // Check status code
-      const statusOk = statusCode === monitor.expectedStatusCode;
-
-      // Check keyword
-      let keywordOk = true;
-      if (monitor.expectedKeyword && body) {
-        keywordOk = body.includes(monitor.expectedKeyword);
-      }
-
-      isSuccess = statusOk && keywordOk;
-
-      if (!isSuccess) {
-        const reasons: string[] = [];
-        if (!statusOk)
-          reasons.push(
-            `expected status ${monitor.expectedStatusCode}, got ${statusCode}`,
-          );
-        if (!keywordOk)
-          reasons.push(`keyword "${monitor.expectedKeyword}" not found`);
-        errorMessage = reasons.join('; ');
-      }
-    } catch (err) {
-      isSuccess = false;
-      const msg = (err as Error).message;
-      // Sanitize error - don't leak internal details
-      if (
-        msg.includes('fetch failed') ||
-        msg.includes('ENOTFOUND') ||
-        msg.includes('ECONNREFUSED')
-      ) {
-        errorMessage = 'Connection failed';
-      } else if (msg.includes('aborted') || msg.includes('timeout')) {
-        errorMessage = 'Request timed out';
-      } else if (msg.startsWith('SSRF blocked:')) {
-        errorMessage = 'URL validation failed';
-      } else {
-        errorMessage = 'Check failed';
-      }
-    }
-
-    const responseTimeMs = Date.now() - startTime;
-
-    // Collect notification events to dispatch after transaction
-    const notificationEvents: Array<{
-      incidentId: string;
-      workspaceId: string;
-      monitorId: string;
-      eventType: 'MONITOR_DOWN' | 'MONITOR_RECOVERED';
-      monitorName: string;
-      monitorUrl: string;
-    }> = [];
-
-    // Save check and update monitor state in a transaction
-    await db.$transaction(async (tx: TxClient) => {
-      await tx.monitorCheck.create({
+      const next = nextMonitorState(current, current, result.isSuccess);
+      await tx.monitor.update({
+        where: { id: monitorId },
         data: {
-          monitorId,
-          workspaceId,
-          statusCode: statusCode ?? null,
-          responseTimeMs,
-          isSuccess,
-          errorMessage,
-          checkedAt: new Date(scheduledAt),
+          status: next.status,
+          consecutiveFailures: next.consecutiveFailures,
+          consecutiveSuccesses: next.consecutiveSuccesses,
+          lastCheckedAt: checkedAt,
+          lastResponseTimeMs: result.responseTimeMs,
         },
       });
 
-      const updateData: any = {
-        lastCheckedAt: new Date(scheduledAt),
-        lastResponseTimeMs: responseTimeMs,
-      };
-
-      if (isSuccess) {
-        updateData.consecutiveSuccesses = { increment: 1 };
-        updateData.consecutiveFailures = 0;
-
-        if (monitor.status === 'UNSTABLE' || monitor.status === 'PENDING') {
-          updateData.status = 'UP';
-        } else if (monitor.status === 'DOWN') {
-          const newSuccessCount = monitor.consecutiveSuccesses + 1;
-          if (newSuccessCount >= monitor.recoveryThreshold) {
-            updateData.status = 'UP';
-            const resolved = await tx.incident.updateMany({
-              where: { monitorId, status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
-              data: { status: 'RESOLVED', resolvedAt: new Date() },
-            });
-            if (resolved.count > 0) {
-              const incident = await tx.incident.findFirst({
-                where: { monitorId, status: 'RESOLVED' },
-                orderBy: { resolvedAt: 'desc' },
-              });
-              if (incident) {
-                notificationEvents.push({
-                  incidentId: incident.id,
-                  workspaceId,
-                  monitorId,
-                  eventType: 'MONITOR_RECOVERED',
-                  monitorName: monitor.name,
-                  monitorUrl: monitor.url,
-                });
-              }
-            }
-          }
-        }
-      } else {
-        updateData.consecutiveFailures = { increment: 1 };
-        updateData.consecutiveSuccesses = 0;
-
-        if (monitor.status === 'UP' || monitor.status === 'PENDING') {
-          const newFailCount = monitor.consecutiveFailures + 1;
-          if (newFailCount >= monitor.failureThreshold) {
-            updateData.status = 'DOWN';
-            const existingIncident = await tx.incident.findFirst({
-              where: { monitorId, status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
-            });
-            if (!existingIncident) {
-              const incident = await tx.incident.create({
-                data: { monitorId, workspaceId, status: 'OPEN' },
-              });
-              notificationEvents.push({
-                incidentId: incident.id,
-                workspaceId,
-                monitorId,
-                eventType: 'MONITOR_DOWN',
-                monitorName: monitor.name,
-                monitorUrl: monitor.url,
-              });
-            }
-          } else {
-            updateData.status = 'UNSTABLE';
-          }
-        }
-      }
-
-      await tx.monitor.update({
-        where: { id: monitorId },
-        data: updateData,
+      // An incident can outlive the DOWN state when a monitor is paused and
+      // resumed, so look it up instead of inferring it from the transition.
+      const openIncident = await tx.incident.findFirst({
+        where: { monitorId, resolvedAt: null },
+        select: { id: true },
       });
+
+      if (next.status === 'DOWN' && !openIncident) {
+        const incident = await tx.incident.create({
+          data: { monitorId, workspaceId },
+        });
+        return {
+          incidentId: incident.id,
+          eventType: 'MONITOR_DOWN' as const,
+        };
+      }
+      if (next.status === 'UP' && openIncident) {
+        await tx.incident.update({
+          where: { id: openIncident.id },
+          data: { status: 'RESOLVED', resolvedAt: new Date() },
+        });
+        return {
+          incidentId: openIncident.id,
+          eventType: 'MONITOR_RECOVERED' as const,
+        };
+      }
+      return null;
     });
 
-    // Dispatch notifications after transaction
-    for (const event of notificationEvents) {
-      await this.notificationQueue.add('send-notification', event, {
-        jobId: `${event.eventType}:${event.incidentId}`,
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 30000 },
-        removeOnComplete: 50,
-        removeOnFail: 50,
-      });
+    if (event) {
+      await this.notificationQueue.add(
+        'send-notification',
+        {
+          ...event,
+          workspaceId,
+          monitorId,
+          monitorName: monitor.name,
+          monitorUrl: monitor.url,
+        },
+        {
+          // BullMQ rejects custom job ids containing ":".
+          jobId: `${event.eventType}-${event.incidentId}`,
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 30000 },
+          removeOnComplete: 50,
+          removeOnFail: 50,
+        },
+      );
     }
 
     this.logger.log(
-      `Check ${monitorId}: ${isSuccess ? 'UP' : 'FAILED'} (${responseTimeMs}ms)`,
+      `Check ${monitorId}: ${result.isSuccess ? 'OK' : 'FAILED'} (${result.responseTimeMs}ms)`,
     );
+  }
+
+  private async runCheck(target: CheckTarget): Promise<CheckResult> {
+    const startTime = Date.now();
+    let statusCode: number | undefined;
+    const reasons: string[] = [];
+
+    try {
+      // The timeout covers the body too, not just the response headers.
+      const response = await this.ssrf.fetch(target.url, {
+        method: target.method,
+        signal: AbortSignal.timeout(target.timeoutMs),
+      });
+      statusCode = response.status;
+
+      if (statusCode !== target.expectedStatusCode)
+        reasons.push(
+          `expected status ${target.expectedStatusCode}, got ${statusCode}`,
+        );
+
+      // HEAD responses never have a body to search.
+      if (target.expectedKeyword && target.method !== 'HEAD') {
+        const { text } = await readLimitedText(response);
+        if (!text.includes(target.expectedKeyword))
+          reasons.push(`keyword "${target.expectedKeyword}" not found`);
+      } else {
+        await response.body?.cancel();
+      }
+    } catch (error) {
+      reasons.push(this.describeError(error));
+    }
+
+    return {
+      isSuccess: reasons.length === 0,
+      statusCode,
+      errorMessage: reasons.join('; ') || undefined,
+      responseTimeMs: Date.now() - startTime,
+    };
+  }
+
+  /** Maps network errors to safe messages that do not leak internal details. */
+  private describeError(error: unknown) {
+    if (error instanceof SsrfError) return 'URL validation failed';
+    const { name, message } = error as Error;
+    if (name === 'TimeoutError') return 'Request timed out';
+    if (message === 'Too many redirects') return message;
+    if (message.includes('fetch failed')) return 'Connection failed';
+    return 'Check failed';
   }
 }

@@ -10,7 +10,8 @@ import {
   type JourneyAssertion,
   type JourneyExtract,
 } from './journey-engine';
-import { SsrfService } from './ssrf.service';
+import { readLimitedText } from './http-body';
+import { SsrfError, SsrfService } from './ssrf.service';
 import { decryptJourneySecret } from './journey-crypto';
 import {
   buildCurl,
@@ -53,20 +54,17 @@ export class JourneyProcessor extends WorkerHost {
     });
     if (!journey || !journey.isActive) return;
 
-    const existing = await db.apiJourneyRun.findFirst({
-      where: { journeyId, startedAt: new Date(scheduledAt) },
-      select: { id: true },
+    // Redelivered jobs reuse the same run. One left RUNNING by a crashed attempt
+    // starts over; a finished one is not executed again.
+    const startedAt = new Date(scheduledAt);
+    const run = await db.apiJourneyRun.upsert({
+      where: { journeyId_startedAt: { journeyId, startedAt } },
+      update: {},
+      create: { journeyId, workspaceId, startedAt, deploymentId },
     });
-    if (existing) return;
+    if (run.status !== 'RUNNING') return;
+    await db.apiJourneyStepResult.deleteMany({ where: { runId: run.id } });
 
-    const run = await db.apiJourneyRun.create({
-      data: {
-        journeyId,
-        workspaceId,
-        startedAt: new Date(scheduledAt),
-        deploymentId,
-      },
-    });
     const variables: Record<string, unknown> = Object.fromEntries(
       journey.secrets.map((secret) => [
         secret.name,
@@ -93,8 +91,6 @@ export class JourneyProcessor extends WorkerHost {
       try {
         const urlString = interpolate(step.url, variables);
         requestUrl = urlString;
-        const url = this.ssrf.validateUrl(urlString);
-        await this.ssrf.resolveAndValidate(url.hostname);
         const headers = interpolate(
           (step.headers ?? {}) as Record<string, string>,
           variables,
@@ -114,25 +110,18 @@ export class JourneyProcessor extends WorkerHost {
           headers['content-type'] = 'application/json';
         }
 
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), journey.timeoutMs);
-        let response: Response;
-        try {
-          response = await fetch(urlString, {
-            method: step.method,
-            headers,
-            body: ['GET', 'HEAD'].includes(step.method) ? undefined : body,
-            signal: controller.signal,
-            redirect: 'error',
-          });
-        } finally {
-          clearTimeout(timeout);
-        }
+        // The timeout covers reading the body too, not just the headers.
+        const response = await this.ssrf.fetch(urlString, {
+          method: step.method,
+          headers,
+          body: ['GET', 'HEAD'].includes(step.method) ? undefined : body,
+          signal: AbortSignal.timeout(journey.timeoutMs),
+          redirect: 'error',
+        });
         statusCode = response.status;
         responseHeaders = Object.fromEntries(response.headers.entries());
-        const rawText = await response.text();
-        responseSizeBytes = Buffer.byteLength(rawText);
-        const text = rawText.slice(0, 1_000_000);
+        const { text, bytes } = await readLimitedText(response);
+        responseSizeBytes = bytes;
         responseBody = text;
         let json: unknown;
         try {
@@ -216,7 +205,10 @@ export class JourneyProcessor extends WorkerHost {
           errorType: errorMessage
             ? classifyJourneyError(errorMessage, statusCode)
             : null,
-          extracted: extracted as Prisma.InputJsonValue,
+          extracted: redactValue(
+            extracted,
+            secretValues,
+          ) as Prisma.InputJsonValue,
           requestUrl: sanitizedUrl,
           requestMethod: step.method,
           requestHeaders: sanitizedHeaders as Prisma.InputJsonValue,
@@ -287,12 +279,10 @@ export class JourneyProcessor extends WorkerHost {
   }
 
   private safeError(error: unknown) {
-    const message =
-      error instanceof Error ? error.message : 'Journey step failed';
-    if (message.startsWith('SSRF blocked:')) return 'URL validation failed';
-    if (/fetch failed|ENOTFOUND|ECONNREFUSED/i.test(message))
-      return 'Connection failed';
-    if (/abort|timeout/i.test(message)) return 'Request timed out';
+    if (error instanceof SsrfError) return 'URL validation failed';
+    const { name, message } = error as Error;
+    if (name === 'TimeoutError') return 'Request timed out';
+    if (message.includes('fetch failed')) return 'Connection failed';
     return message.slice(0, 1000);
   }
 }

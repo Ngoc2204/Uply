@@ -209,7 +209,7 @@ model ApiJourneyRun {
   deliveries  NotificationDelivery[]
   deployment  DeploymentEvent? @relation(fields: [deploymentId], references: [id], onDelete: SetNull)
 
-  @@index([journeyId, startedAt])
+  @@unique([journeyId, startedAt])
   @@index([workspaceId, startedAt])
   @@index([deploymentId])
 }
@@ -235,7 +235,7 @@ model DeploymentEvent {
 model ApiJourneyStepResult {
   id             String         @id @default(cuid())
   runId          String
-  stepId         String
+  stepId         String?
   position       Int
   statusCode     Int?
   responseTimeMs Int?
@@ -253,7 +253,7 @@ model ApiJourneyStepResult {
   curlCommand    String?
   baselineDiff   Json?
   run            ApiJourneyRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
-  step           ApiJourneyStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  step           ApiJourneyStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
   createdAt      DateTime       @default(now())
 
   @@index([runId, position])
@@ -312,10 +312,13 @@ model MonitorCheck {
   checkedAt      DateTime @default(now())
   monitor        Monitor  @relation(fields: [monitorId], references: [id], onDelete: Cascade)
 
-  @@index([monitorId, checkedAt])
+  /// checkedAt is the scheduled slot, so a redelivered job cannot add a second check.
+  @@unique([monitorId, checkedAt])
   @@index([workspaceId])
 }
 
+/// A partial unique index (raw SQL in the migration) allows one unresolved
+/// incident per monitor: Incident_one_open_per_monitor.
 model Incident {
   id          String         @id @default(cuid())
   monitorId   String
