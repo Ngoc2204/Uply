@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
   Bell,
@@ -20,12 +20,14 @@ import {
 import { useLanguage } from "@/lib/language-context";
 import { LanguageSwitcher } from "./language-switcher";
 import { useWorkspace } from "@/lib/workspace-context";
+import { apiFetch, logout } from "@/lib/api";
 
 type SessionUser = {
   id: string;
   email: string;
   displayName: string;
   createdAt: string;
+  memberships: unknown[];
 };
 
 type Monitor = {
@@ -51,11 +53,7 @@ export function DashboardClient() {
 
   useEffect(() => {
     let active = true;
-    const token = localStorage.getItem("uply_access_token");
-    fetch("/api/v1/auth/me", {
-      credentials: "include",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
+    apiFetch("/api/v1/auth/me")
       .then(async (response) => {
         if (response.status === 401) {
           window.location.replace("/login");
@@ -70,7 +68,13 @@ export function DashboardClient() {
         return (await response.json()) as SessionUser;
       })
       .then((result) => {
-        if (active && result) setUser(result);
+        if (!active || !result) return;
+        // Client-only accounts have no workspace; their home is the portal.
+        if (result.memberships.length === 0) {
+          window.location.replace("/portal");
+          return;
+        }
+        setUser(result);
       })
       .catch((caught: unknown) => {
         if (active) {
@@ -88,32 +92,20 @@ export function DashboardClient() {
     };
   }, [lang]);
 
-  useEffect(() => {
+  const loadMonitors = useCallback(async () => {
     if (!currentWorkspace) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMonitorsLoading(true);
-    const token = localStorage.getItem("uply_access_token");
-    fetch(`/api/v1/workspaces/${currentWorkspace.id}/monitors`, {
-      credentials: "include",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
-      .then(async (res) => {
-        if (res.ok) return (await res.json()) as Monitor[];
-        return [];
-      })
-      .then((data) => setMonitors(data))
-      .catch(() => setMonitors([]))
-      .finally(() => setMonitorsLoading(false));
+    const response = await apiFetch(
+      `/api/v1/workspaces/${currentWorkspace.id}/monitors`,
+    ).catch(() => null);
+    // Keep the last known list when a refresh fails.
+    if (response?.ok) setMonitors((await response.json()) as Monitor[]);
   }, [currentWorkspace]);
 
-  async function logout() {
-    await fetch("/api/v1/auth/logout", {
-      method: "POST",
-      credentials: "include",
-    });
-    localStorage.removeItem("uply_access_token");
-    window.location.assign("/");
-  }
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMonitorsLoading(true);
+    void loadMonitors().finally(() => setMonitorsLoading(false));
+  }, [loadMonitors]);
 
   if (!user && !error) {
     return (
@@ -260,20 +252,10 @@ export function DashboardClient() {
               {showAddForm && (
                 <AddMonitorForm
                   workspaceId={currentWorkspace?.id ?? ""}
-                  token={localStorage.getItem("uply_access_token") ?? ""}
                   lang={lang}
                   onSuccess={() => {
                     setShowAddForm(false);
-                    // Refresh monitors
-                    if (!currentWorkspace) return;
-                    const t = localStorage.getItem("uply_access_token");
-                    fetch(`/api/v1/workspaces/${currentWorkspace.id}/monitors`, {
-                      credentials: "include",
-                      headers: t ? { Authorization: `Bearer ${t}` } : {},
-                    })
-                      .then((r) => r.json())
-                      .then((d) => setMonitors(d))
-                      .catch(() => {});
+                    void loadMonitors();
                   }}
                 />
               )}
@@ -329,18 +311,7 @@ export function DashboardClient() {
                           <ActionButtons
                             workspaceId={currentWorkspace?.id ?? ""}
                             monitor={monitor}
-                            token={localStorage.getItem("uply_access_token") ?? ""}
-                            onRefresh={() => {
-                              if (!currentWorkspace) return;
-                              const t = localStorage.getItem("uply_access_token");
-                              fetch(`/api/v1/workspaces/${currentWorkspace.id}/monitors`, {
-                                credentials: "include",
-                                headers: t ? { Authorization: `Bearer ${t}` } : {},
-                              })
-                                .then((r) => r.json())
-                                .then((d) => setMonitors(d))
-                                .catch(() => {});
-                            }}
+                            onRefresh={() => void loadMonitors()}
                           />
                           {monitor.lastResponseTimeMs != null && (
                             <span className="text-xs text-white/40">
@@ -369,23 +340,17 @@ export function DashboardClient() {
 function ActionButtons({
   workspaceId,
   monitor,
-  token,
   onRefresh,
 }: {
   workspaceId: string;
   monitor: { id: string; status: string };
-  token: string;
   onRefresh: () => void;
 }) {
   async function doAction(action: string) {
-    await fetch(
+    await apiFetch(
       `/api/v1/workspaces/${workspaceId}/monitors/${monitor.id}/${action}`,
-      {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        credentials: "include",
-      },
-    );
+      { method: "POST" },
+    ).catch(() => null);
     onRefresh();
   }
 
@@ -422,14 +387,19 @@ function ActionButtons({
   );
 }
 
+async function errorMessage(response: Response, fallback: string) {
+  const body = (await response.json().catch(() => null)) as {
+    message?: string | string[];
+  } | null;
+  return [body?.message ?? fallback].flat().join(", ");
+}
+
 function AddMonitorForm({
   workspaceId,
-  token,
   lang,
   onSuccess,
 }: {
   workspaceId: string;
-  token: string;
   lang: string;
   onSuccess: () => void;
 }) {
@@ -447,50 +417,43 @@ function AddMonitorForm({
     setMsg("");
 
     try {
-      // 1. Create client
-      const clientRes = await fetch(
-        `/api/v1/workspaces/${workspaceId}/clients`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          credentials: "include",
-          body: JSON.stringify({
-            name: clientName,
-            slug: clientSlug.toLowerCase().replace(/\s+/g, "-"),
-          }),
-        },
-      );
+      const clientsUrl = `/api/v1/workspaces/${workspaceId}/clients`;
+      const slug = clientSlug.trim().toLowerCase().replace(/\s+/g, "-");
 
-      if (!clientRes.ok) {
-        const err = await clientRes.json();
-        setMsg(err.message ?? "Failed to create client");
-        setLoading(false);
-        return;
+      // 1. Reuse the client with this slug, or create it
+      const searchRes = await apiFetch(
+        `${clientsUrl}?limit=100&search=${encodeURIComponent(slug)}`,
+      );
+      const found = searchRes.ok
+        ? ((await searchRes.json()) as {
+            data: Array<{ id: string; slug: string }>;
+          })
+        : { data: [] };
+      let client = found.data.find((item) => item.slug === slug);
+
+      if (!client) {
+        const clientRes = await apiFetch(clientsUrl, {
+          method: "POST",
+          body: JSON.stringify({ name: clientName, slug }),
+        });
+        if (!clientRes.ok) {
+          setMsg(await errorMessage(clientRes, "Failed to create client"));
+          return;
+        }
+        client = (await clientRes.json()) as { id: string; slug: string };
       }
 
-      const client = await clientRes.json();
-
       // 2. Create monitor
-      const monitorRes = await fetch(
-        `/api/v1/workspaces/${workspaceId}/clients/${client.id}/monitors`,
+      const monitorRes = await apiFetch(
+        `${clientsUrl}/${client.id}/monitors`,
         {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          credentials: "include",
           body: JSON.stringify({ name, url, intervalSeconds: 60 }),
         },
       );
 
       if (!monitorRes.ok) {
-        const err = await monitorRes.json();
-        setMsg(err.message ?? "Failed to create monitor");
-        setLoading(false);
+        setMsg(await errorMessage(monitorRes, "Failed to create monitor"));
         return;
       }
 

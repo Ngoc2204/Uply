@@ -1,3 +1,5 @@
+import { apiFetch } from "./api";
+
 export type JourneyStatus = "RUNNING" | "PASSED" | "FAILED" | null;
 
 export type JourneyAssertion = {
@@ -99,29 +101,11 @@ export type JourneyRun = {
   }>;
 };
 
-export function authHeaders(json = false): HeadersInit {
-  const token =
-    typeof window === "undefined"
-      ? null
-      : localStorage.getItem("uply_access_token");
-  return {
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...(json ? { "Content-Type": "application/json" } : {}),
-  };
-}
-
 export async function apiRequest<T>(
   url: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const response = await fetch(url, {
-    credentials: "include",
-    ...options,
-    headers: {
-      ...authHeaders(Boolean(options.body)),
-      ...options.headers,
-    },
-  });
+  const response = await apiFetch(url, options);
   if (response.status === 401 && typeof window !== "undefined") {
     window.location.replace("/login");
     throw new Error("Session expired");

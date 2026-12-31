@@ -11,6 +11,7 @@ import {
   Bell,
   Pause,
 } from "lucide-react";
+import { apiFetch, logout } from "@/lib/api";
 
 type Monitor = {
   id: string;
@@ -35,31 +36,12 @@ export function PortalClient() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const token = localStorage.getItem("uply_access_token");
-
-    // First, check if user has portal access via /auth/me
-    fetch("/api/v1/auth/me", {
-      credentials: "include",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
+    apiFetch("/api/v1/portal/monitors")
       .then(async (res) => {
         if (res.status === 401) {
           window.location.replace("/login");
-          return null;
+          return;
         }
-        if (!res.ok) throw new Error("Failed to authenticate");
-        return res.json();
-      })
-      .then((user) => {
-        if (!user) return;
-        // Now fetch portal monitors
-        return fetch("/api/v1/portal/monitors", {
-          credentials: "include",
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-      })
-      .then(async (res) => {
-        if (!res) return;
         if (res.status === 403) {
           setError("This account does not have client portal access.");
           return;
@@ -82,15 +64,6 @@ export function PortalClient() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
-
-  const logout = async () => {
-    await fetch("/api/v1/auth/logout", {
-      method: "POST",
-      credentials: "include",
-    });
-    localStorage.removeItem("uply_access_token");
-    window.location.assign("/");
-  };
 
   const statusConfig: Record<string, { icon: typeof CheckCircle; color: string; bg: string; label: string }> = {
     UP: { icon: CheckCircle, color: "text-emerald-400", bg: "bg-emerald-400/10", label: "Up" },

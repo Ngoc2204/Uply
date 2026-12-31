@@ -7,6 +7,7 @@ import {
   useEffect,
   ReactNode,
 } from "react";
+import { apiFetch } from "./api";
 
 export type Workspace = {
   id: string;
@@ -35,11 +36,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     // Fetch workspaces from API
     async function fetchWorkspaces() {
       try {
-        const token = localStorage.getItem("uply_access_token");
-        const response = await fetch("/api/v1/workspaces", {
-          credentials: "include",
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        const response = await apiFetch("/api/v1/workspaces");
         if (response.ok) {
           const data = (await response.json()) as Array<{ workspace: Workspace }>;
           const workspacesList = data.map((membership) => membership.workspace);

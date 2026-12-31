@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft,
   CheckCircle,
@@ -14,6 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useWorkspace } from "@/lib/workspace-context";
+import { apiFetch } from "@/lib/api";
 
 type Monitor = {
   id: string;
@@ -51,61 +52,50 @@ type UptimeData = {
 };
 
 export function MonitorDetailClient({ monitorId }: { monitorId: string }) {
-  const { currentWorkspace } = useWorkspace();
+  const { currentWorkspace, isLoading: isWorkspaceLoading } = useWorkspace();
   const [monitor, setMonitor] = useState<Monitor | null>(null);
   const [checks, setChecks] = useState<MonitorCheck[]>([]);
   const [uptime, setUptime] = useState<UptimeData | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const workspaceId = currentWorkspace?.id;
+
+  const load = useCallback(async () => {
+    if (!workspaceId) return;
+    const base = `/api/v1/workspaces/${workspaceId}/monitors/${monitorId}`;
+    const [monitorRes, checksRes, uptimeRes] = await Promise.all([
+      apiFetch(base),
+      apiFetch(`${base}/checks?limit=30`),
+      apiFetch(`${base}/uptime`),
+    ]);
+    if (monitorRes.status === 401) {
+      window.location.replace("/login");
+      return;
+    }
+    // Error bodies must never be rendered as if they were monitor data.
+    if (monitorRes.ok) setMonitor((await monitorRes.json()) as Monitor);
+    if (checksRes.ok)
+      setChecks(((await checksRes.json()) as { data: MonitorCheck[] }).data);
+    if (uptimeRes.ok) setUptime((await uptimeRes.json()) as UptimeData);
+  }, [workspaceId, monitorId]);
+
   async function doAction(action: string) {
-    if (!currentWorkspace) return;
-    const token = localStorage.getItem("uply_access_token");
-    await fetch(
-      `/api/v1/workspaces/${currentWorkspace.id}/monitors/${monitorId}/${action}`,
-      {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        credentials: "include",
-      },
-    );
-    // Refresh data
-    const base = `/api/v1/workspaces/${currentWorkspace.id}/monitors/${monitorId}`;
-    const t = localStorage.getItem("uply_access_token");
-    fetch(base, {
-      headers: t ? { Authorization: `Bearer ${t}` } : {},
-      credentials: "include",
-    }).then((r) => r.json()).then(setMonitor);
+    if (!workspaceId) return;
+    await apiFetch(
+      `/api/v1/workspaces/${workspaceId}/monitors/${monitorId}/${action}`,
+      { method: "POST" },
+    ).catch(() => null);
+    await load().catch(() => null);
   }
 
   useEffect(() => {
-    if (!currentWorkspace) return;
+    if (isWorkspaceLoading) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
-
-    const token = localStorage.getItem("uply_access_token");
-    const base = `/api/v1/workspaces/${currentWorkspace.id}/monitors/${monitorId}`;
-
-    Promise.all([
-      fetch(base, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        credentials: "include",
-      }).then((r) => r.json()),
-      fetch(`${base}/checks?limit=30`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        credentials: "include",
-      }).then((r) => r.json()),
-      fetch(`${base}/uptime`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        credentials: "include",
-      }).then((r) => r.json()),
-    ])
-      .then(([monitorData, checksData, uptimeData]) => {
-        setMonitor(monitorData);
-        setChecks(checksData.data ?? []);
-        setUptime(uptimeData);
-      })
+    load()
+      .catch(() => null)
       .finally(() => setLoading(false));
-  }, [currentWorkspace, monitorId]);
+  }, [isWorkspaceLoading, load]);
 
   if (loading) {
     return (
