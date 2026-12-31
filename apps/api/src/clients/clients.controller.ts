@@ -10,7 +10,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { ClientsService } from './clients.service';
 import {
   CreateClientDto,
@@ -33,12 +33,12 @@ export class ClientsController {
   async create(
     @Param('workspaceId') workspaceId: string,
     @Body() input: CreateClientDto,
-    @Req() request: Request,
+    @Req() request: AuthenticatedRequest,
   ) {
     const client = await this.clientsService.create(workspaceId, input);
     await this.audit.log({
       workspaceId,
-      actorId: (request.user as any)?.sub,
+      actorId: request.user.id,
       action: 'client.create',
       entityType: 'Client',
       entityId: client.id,
@@ -68,7 +68,7 @@ export class ClientsController {
     @Param('workspaceId') workspaceId: string,
     @Param('clientId') clientId: string,
     @Body() input: UpdateClientDto,
-    @Req() request: Request,
+    @Req() request: AuthenticatedRequest,
   ) {
     const client = await this.clientsService.update(
       workspaceId,
@@ -77,7 +77,7 @@ export class ClientsController {
     );
     await this.audit.log({
       workspaceId,
-      actorId: (request.user as any)?.sub,
+      actorId: request.user.id,
       action: 'client.update',
       entityType: 'Client',
       entityId: clientId,
@@ -90,12 +90,12 @@ export class ClientsController {
   async archive(
     @Param('workspaceId') workspaceId: string,
     @Param('clientId') clientId: string,
-    @Req() request: Request,
+    @Req() request: AuthenticatedRequest,
   ) {
     const client = await this.clientsService.archive(workspaceId, clientId);
     await this.audit.log({
       workspaceId,
-      actorId: (request.user as any)?.sub,
+      actorId: request.user.id,
       action: 'client.archive',
       entityType: 'Client',
       entityId: clientId,

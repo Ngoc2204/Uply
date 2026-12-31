@@ -4,29 +4,25 @@ import {
   ExecutionContext,
   ForbiddenException,
 } from '@nestjs/common';
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { DatabaseService } from '../database.service';
-import type { Request } from 'express';
+
+export type PortalRequest = AuthenticatedRequest & {
+  portalClient: { id: string; workspaceId: string };
+};
 
 @Injectable()
 export class PortalGuard implements CanActivate {
   constructor(private readonly database: DatabaseService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest<Request>();
-    const user: any = request.user;
-
-    if (!user?.sub) {
-      throw new ForbiddenException('Authentication required');
-    }
+    // JwtAuthGuard runs first, so request.user is always present here.
+    const request = context.switchToHttp().getRequest<PortalRequest>();
 
     const db = await this.database.getClient();
     const clientUser = await db.clientUser.findFirst({
-      where: { userId: user.sub },
-      include: {
-        client: {
-          select: { id: true, name: true, slug: true, workspaceId: true },
-        },
-      },
+      where: { userId: request.user.id },
+      select: { client: { select: { id: true, workspaceId: true } } },
     });
 
     if (!clientUser) {
@@ -35,9 +31,7 @@ export class PortalGuard implements CanActivate {
       );
     }
 
-    (request as any).portalClient = clientUser.client;
-    (request as any).clientId = clientUser.clientId;
-
+    request.portalClient = clientUser.client;
     return true;
   }
 }

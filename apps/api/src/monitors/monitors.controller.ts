@@ -9,7 +9,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { MonitorsService } from './monitors.service';
 import {
   CreateMonitorDto,
@@ -19,6 +19,7 @@ import {
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { WorkspaceRbacGuard } from '../workspaces/workspace-rbac.guard';
 import { AuditService } from '../audit/audit.service';
+import { parseLimit } from '../pagination';
 
 @UseGuards(JwtAuthGuard, WorkspaceRbacGuard)
 @Controller('workspaces/:workspaceId')
@@ -33,7 +34,7 @@ export class MonitorsController {
     @Param('workspaceId') workspaceId: string,
     @Param('clientId') clientId: string,
     @Body() input: CreateMonitorDto,
-    @Req() request: Request,
+    @Req() request: AuthenticatedRequest,
   ) {
     const monitor = await this.monitorsService.create(
       workspaceId,
@@ -42,7 +43,7 @@ export class MonitorsController {
     );
     await this.audit.log({
       workspaceId,
-      actorId: (request.user as any)?.sub,
+      actorId: request.user.id,
       action: 'monitor.create',
       entityType: 'Monitor',
       entityId: monitor.id,
@@ -87,7 +88,7 @@ export class MonitorsController {
       workspaceId,
       monitorId,
       cursor,
-      limit ? parseInt(limit, 10) : undefined,
+      parseLimit(limit),
     );
   }
 
@@ -104,7 +105,7 @@ export class MonitorsController {
     @Param('workspaceId') workspaceId: string,
     @Param('monitorId') monitorId: string,
     @Body() input: UpdateMonitorDto,
-    @Req() request: Request,
+    @Req() request: AuthenticatedRequest,
   ) {
     const monitor = await this.monitorsService.update(
       workspaceId,
@@ -113,7 +114,7 @@ export class MonitorsController {
     );
     await this.audit.log({
       workspaceId,
-      actorId: (request.user as any)?.sub,
+      actorId: request.user.id,
       action: 'monitor.update',
       entityType: 'Monitor',
       entityId: monitorId,
@@ -126,12 +127,12 @@ export class MonitorsController {
   async pause(
     @Param('workspaceId') workspaceId: string,
     @Param('monitorId') monitorId: string,
-    @Req() request: Request,
+    @Req() request: AuthenticatedRequest,
   ) {
     const result = await this.monitorsService.pause(workspaceId, monitorId);
     await this.audit.log({
       workspaceId,
-      actorId: (request.user as any)?.sub,
+      actorId: request.user.id,
       action: 'monitor.pause',
       entityType: 'Monitor',
       entityId: monitorId,
@@ -143,12 +144,12 @@ export class MonitorsController {
   async resume(
     @Param('workspaceId') workspaceId: string,
     @Param('monitorId') monitorId: string,
-    @Req() request: Request,
+    @Req() request: AuthenticatedRequest,
   ) {
     const result = await this.monitorsService.resume(workspaceId, monitorId);
     await this.audit.log({
       workspaceId,
-      actorId: (request.user as any)?.sub,
+      actorId: request.user.id,
       action: 'monitor.resume',
       entityType: 'Monitor',
       entityId: monitorId,

@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Req, UseGuards } from '@nestjs/common';
-import type { Request } from 'express';
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { WorkspacesService } from './workspaces.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { WorkspaceRbacGuard } from './workspace-rbac.guard';
@@ -10,9 +10,8 @@ export class WorkspacesController {
   constructor(private readonly workspacesService: WorkspacesService) {}
 
   @Get()
-  async getWorkspaces(@Req() request: Request) {
-    const user: any = request.user;
-    return this.workspacesService.getUserWorkspaces(user.id);
+  async getWorkspaces(@Req() request: AuthenticatedRequest) {
+    return this.workspacesService.getUserWorkspaces(request.user.id);
   }
 
   @UseGuards(WorkspaceRbacGuard)

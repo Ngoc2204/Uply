@@ -4,8 +4,10 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  Min,
   MinLength,
 } from 'class-validator';
+import type { ClientStatus } from '@uply/database';
 import { Transform } from 'class-transformer';
 
 export class CreateClientDto {
@@ -55,15 +57,17 @@ export class ListClientsQueryDto {
 
   @IsOptional()
   @IsIn(['ACTIVE', 'ARCHIVED'])
-  status?: string;
+  status?: ClientStatus;
 
   @IsOptional()
-  @Transform(({ value }) => parseInt(value, 10))
+  @Transform(({ value }) => Number(value))
   @IsInt()
+  @Min(1)
   page?: number = 1;
 
   @IsOptional()
-  @Transform(({ value }) => parseInt(value, 10))
+  @Transform(({ value }) => Number(value))
   @IsInt()
+  @Min(1)
   limit?: number = 20;
 }

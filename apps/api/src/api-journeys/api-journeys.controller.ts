@@ -10,8 +10,9 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { AuditService } from '../audit/audit.service';
+import { parseLimit } from '../pagination';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { WorkspaceRbacGuard } from '../workspaces/workspace-rbac.guard';
 import {
@@ -34,18 +35,12 @@ export class ApiJourneysController {
     @Param('workspaceId') workspaceId: string,
     @Param('clientId') clientId: string,
     @Body() input: CreateApiJourneyDto,
-    @Req() request: Request,
+    @Req() request: AuthenticatedRequest,
   ) {
     const journey = await this.journeys.create(workspaceId, clientId, input);
-    const actorId =
-      request.user &&
-      'id' in request.user &&
-      typeof request.user.id === 'string'
-        ? request.user.id
-        : undefined;
     await this.audit.log({
       workspaceId,
-      actorId,
+      actorId: request.user.id,
       action: 'api-journey.create',
       entityType: 'ApiJourney',
       entityId: journey.id,
@@ -100,7 +95,7 @@ export class ApiJourneysController {
     @Param('journeyId') journeyId: string,
     @Query('limit') limit?: string,
   ) {
-    return this.journeys.getRuns(workspaceId, journeyId, Number(limit) || 30);
+    return this.journeys.getRuns(workspaceId, journeyId, parseLimit(limit));
   }
 
   @Get('api-journeys/:journeyId/secrets')

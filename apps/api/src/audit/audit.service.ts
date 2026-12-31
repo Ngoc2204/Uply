@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@uply/database';
 import { DatabaseService } from '../database.service';
+
+const SENSITIVE_KEY = /password|token|secret|api[-_]?key|authorization|cookie/i;
 
 export interface AuditEntry {
   workspaceId: string;
@@ -17,11 +20,6 @@ export class AuditService {
   async log(entry: AuditEntry): Promise<void> {
     const db = await this.database.getClient();
 
-    // Sanitize metadata — remove any sensitive fields
-    const safeMetadata = entry.metadata
-      ? this.sanitize(entry.metadata)
-      : undefined;
-
     await db.auditLog.create({
       data: {
         workspaceId: entry.workspaceId,
@@ -29,37 +27,19 @@ export class AuditService {
         action: entry.action,
         entityType: entry.entityType,
         entityId: entry.entityId,
-        metadata: (safeMetadata as any) ?? undefined,
+        metadata: this.sanitize(entry.metadata) as Prisma.InputJsonValue,
       },
     });
   }
 
-  private sanitize(obj: Record<string, unknown>): Record<string, unknown> {
-    const sensitiveKeys = [
-      'password',
-      'passwordHash',
-      'token',
-      'secret',
-      'apiKey',
-      'authorization',
-      'cookie',
-      'refreshToken',
-    ];
-
-    const result: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(obj)) {
-      if (sensitiveKeys.some((k) => key.toLowerCase().includes(k))) {
-        result[key] = '[REDACTED]';
-      } else if (
-        typeof value === 'object' &&
-        value !== null &&
-        !Array.isArray(value)
-      ) {
-        result[key] = this.sanitize(value as Record<string, unknown>);
-      } else {
-        result[key] = value;
-      }
-    }
-    return result;
+  private sanitize(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map((item) => this.sanitize(item));
+    if (typeof value !== 'object' || value === null) return value;
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        SENSITIVE_KEY.test(key) ? '[REDACTED]' : this.sanitize(item),
+      ]),
+    );
   }
 }

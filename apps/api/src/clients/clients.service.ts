@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { Prisma } from '@uply/database';
 import { DatabaseService } from '../database.service';
 import type {
   CreateClientDto,
@@ -46,7 +47,7 @@ export class ClientsService {
     const limit = Math.min(query.limit ?? 20, 100);
     const skip = (page - 1) * limit;
 
-    const where: any = { workspaceId };
+    const where: Prisma.ClientWhereInput = { workspaceId };
 
     if (query.status) {
       where.status = query.status;
@@ -106,7 +107,7 @@ export class ClientsService {
       throw new NotFoundException('Client not found');
     }
 
-    const data: any = {};
+    const data: Prisma.ClientUpdateInput = {};
     if (input.name !== undefined) data.name = input.name.trim();
     if (input.contact !== undefined)
       data.contact = input.contact.trim() || null;

@@ -9,7 +9,7 @@ import type {
   UpdateMonitorDto,
   ListMonitorsQueryDto,
 } from './monitors.dto';
-import type { MonitorStatus } from '@uply/database';
+import type { MonitorStatus, Prisma } from '@uply/database';
 
 type DbClient = Awaited<ReturnType<DatabaseService['getClient']>>;
 
@@ -37,7 +37,7 @@ export class MonitorsService {
         url: input.url.trim(),
         method: input.method ?? 'GET',
         expectedStatusCode: input.expectedStatusCode ?? 200,
-        expectedKeyword: input.expectedKeyword?.trim() ?? null,
+        expectedKeyword: input.expectedKeyword?.trim() || null,
         intervalSeconds: input.intervalSeconds ?? 300,
         timeoutMs: input.timeoutMs ?? 10000,
         failureThreshold: input.failureThreshold ?? 3,
@@ -57,7 +57,7 @@ export class MonitorsService {
   ) {
     const db = await this.database.getClient();
 
-    const where: any = { workspaceId };
+    const where: Prisma.MonitorWhereInput = { workspaceId };
     if (clientId) where.clientId = clientId;
     if (query.status) where.status = query.status;
     if (query.search) {
@@ -89,7 +89,7 @@ export class MonitorsService {
     workspaceId: string,
     monitorId: string,
     cursor?: string,
-    limit = 30,
+    take = 30,
   ) {
     const db = await this.database.getClient();
     const monitor = await db.monitor.findFirst({
@@ -99,7 +99,6 @@ export class MonitorsService {
 
     if (!monitor) throw new NotFoundException('Monitor not found');
 
-    const take = Math.min(limit, 100);
     const checks = await db.monitorCheck.findMany({
       where: { monitorId },
       orderBy: { checkedAt: 'desc' },
@@ -168,7 +167,7 @@ export class MonitorsService {
     });
     if (!monitor) throw new NotFoundException('Monitor not found');
 
-    const data: any = {};
+    const data: Prisma.MonitorUpdateInput = {};
     if (input.name !== undefined) data.name = input.name.trim();
     if (input.url !== undefined) data.url = input.url.trim();
     if (input.method !== undefined) data.method = input.method;
@@ -241,7 +240,7 @@ export class MonitorsService {
       );
     }
 
-    const updateData: any = { status: targetStatus };
+    const updateData: Prisma.MonitorUpdateInput = { status: targetStatus };
     if (targetStatus === 'PENDING') {
       updateData.consecutiveFailures = 0;
       updateData.consecutiveSuccesses = 0;

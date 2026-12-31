@@ -1,5 +1,4 @@
 import {
-  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -10,7 +9,14 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import type { MonitorStatus } from '@uply/database';
 
+// Matches what the worker can request: an absolute http(s) URL.
+const URL_OPTIONS = {
+  protocols: ['http', 'https'],
+  require_protocol: true,
+  require_tld: false,
+};
 const INTERVALS = [60, 180, 300, 600, 900, 1800, 3600] as const;
 
 export class CreateMonitorDto {
@@ -20,7 +26,7 @@ export class CreateMonitorDto {
   name!: string;
 
   @IsString()
-  @IsUrl({ require_tld: false })
+  @IsUrl(URL_OPTIONS)
   @MaxLength(2000)
   url!: string;
 
@@ -71,7 +77,7 @@ export class UpdateMonitorDto {
 
   @IsOptional()
   @IsString()
-  @IsUrl({ require_tld: false })
+  @IsUrl(URL_OPTIONS)
   @MaxLength(2000)
   url?: string;
 
@@ -120,7 +126,7 @@ export class ListMonitorsQueryDto {
 
   @IsOptional()
   @IsIn(['PENDING', 'UP', 'UNSTABLE', 'DOWN', 'PAUSED'])
-  status?: string;
+  status?: MonitorStatus;
 
   @IsOptional()
   @IsString()

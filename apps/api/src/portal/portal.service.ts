@@ -10,6 +10,7 @@ export class PortalService {
     return db.monitor.findMany({
       where: { clientId, workspaceId },
       orderBy: { createdAt: 'desc' },
+      include: { client: { select: { id: true, name: true, slug: true } } },
     });
   }
 
@@ -32,7 +33,7 @@ export class PortalService {
     workspaceId: string,
     monitorId: string,
     cursor?: string,
-    limit = 30,
+    take = 30,
   ) {
     const db = await this.database.getClient();
     const monitor = await db.monitor.findFirst({
@@ -42,7 +43,6 @@ export class PortalService {
 
     if (!monitor) throw new NotFoundException('Monitor not found');
 
-    const take = Math.min(limit, 100);
     const checks = await db.monitorCheck.findMany({
       where: { monitorId },
       orderBy: { checkedAt: 'desc' },

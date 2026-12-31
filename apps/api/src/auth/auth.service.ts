@@ -8,9 +8,11 @@ import * as argon2 from 'argon2';
 import { JwtService } from '@nestjs/jwt';
 import { DatabaseService } from '../database.service';
 import type { LoginDto, RegisterDto } from './auth.dto';
-import { Request } from 'express';
 
 const REFRESH_SESSION_SECONDS = 60 * 60 * 24 * 7;
+// Two tabs can refresh with the same cookie at the same moment. Only a replay
+// later than this is treated as a stolen token.
+const REUSE_GRACE_MS = 10_000;
 
 @Injectable()
 export class AuthService {
@@ -62,6 +64,14 @@ export class AuthService {
           userId: createdUser.id,
           workspaceId: workspace.id,
           role: 'OWNER',
+        },
+      });
+      // Without a channel the workspace would never receive an alert.
+      await transaction.notificationChannel.create({
+        data: {
+          workspaceId: workspace.id,
+          name: 'Owner email',
+          config: { to: email },
         },
       });
       return createdUser;
@@ -121,38 +131,32 @@ export class AuthService {
     userAgent?: string,
   ) {
     const database = await this.database.getClient();
-    const hash = await this.hashToken(refreshTokenStr);
+    const session = await this.findSession(refreshTokenStr);
 
-    // In a real app we'd verify the exact tokenHash using argon2 if we saved a hash of the token
-    // Wait, the prompt says "Refresh token is randomly generated, hash saved in DB (in RefreshSession)".
-    // So we need to look up all active sessions and find the matching hash, or store the session ID in the cookie along with the token.
-    // Easiest is: token = sessionId + '.' + randomBytes.
-
-    // We will decode the token to get sessionId.
-    const parts = refreshTokenStr.split('.');
-    if (parts.length !== 2)
-      throw new UnauthorizedException('Invalid refresh token');
-    const [sessionId, tokenSecret] = parts;
-
-    const session = await database.refreshSession.findUnique({
-      where: { id: sessionId },
-      include: { user: true },
-    });
-
-    if (!session || session.revokedAt || session.expiresAt < new Date()) {
+    if (!session || session.expiresAt < new Date()) {
       throw new UnauthorizedException('Session is invalid or expired');
     }
 
-    const isValid = await argon2.verify(session.tokenHash, tokenSecret);
-    if (!isValid) {
-      throw new UnauthorizedException('Session is invalid');
+    if (session.revokedAt) {
+      // A rotated token came back: someone else holds a copy, so end every
+      // session of this user.
+      if (Date.now() - session.revokedAt.getTime() > REUSE_GRACE_MS) {
+        await database.refreshSession.updateMany({
+          where: { userId: session.userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+      throw new UnauthorizedException('Session is invalid or expired');
     }
 
-    // Optionally revoke the old session and create a new one (refresh token rotation)
-    await database.refreshSession.update({
-      where: { id: sessionId },
+    // Conditional update: of two concurrent refreshes only one can rotate.
+    const { count } = await database.refreshSession.updateMany({
+      where: { id: session.id, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    if (count === 0) {
+      throw new UnauthorizedException('Session is invalid or expired');
+    }
 
     const accessToken = this.jwtService.sign({
       sub: session.user.id,
@@ -171,17 +175,29 @@ export class AuthService {
   }
 
   async logout(refreshTokenStr: string) {
-    if (!refreshTokenStr) return;
-    const parts = refreshTokenStr.split('.');
-    if (parts.length === 2) {
-      const database = await this.database.getClient();
-      await database.refreshSession
-        .update({
-          where: { id: parts[0] },
-          data: { revokedAt: new Date() },
-        })
-        .catch(() => {});
+    const session = await this.findSession(refreshTokenStr);
+    if (!session) return;
+    const database = await this.database.getClient();
+    await database.refreshSession.updateMany({
+      where: { id: session.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  /** Tokens are `<sessionId>.<secret>`; only a hash of the secret is stored. */
+  private async findSession(refreshToken: string) {
+    const [sessionId, secret, ...rest] = refreshToken.split('.');
+    if (!sessionId || !secret || rest.length) return null;
+
+    const database = await this.database.getClient();
+    const session = await database.refreshSession.findUnique({
+      where: { id: sessionId },
+      include: { user: true },
+    });
+    if (!session || !(await argon2.verify(session.tokenHash, secret))) {
+      return null;
     }
+    return session;
   }
 
   private async createRefreshSession(
@@ -204,9 +220,5 @@ export class AuthService {
     });
 
     return `${session.id}.${tokenSecret}`;
-  }
-
-  private async hashToken(token: string) {
-    return argon2.hash(token);
   }
 }
