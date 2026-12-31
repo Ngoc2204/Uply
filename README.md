@@ -4,13 +4,16 @@ Uply is a multi-tenant website and API monitoring platform for agencies. It sche
 
 ## Status
 
-Foundation and the first real product flow are in place:
+Working today (see [task.md](./task.md) for what is still open):
 
 - Compact Next.js 16 interface with landing, registration, login, and authenticated dashboard routes.
 - NestJS 11 REST API with registration, login, logout, `GET /auth/me`, strict validation, and liveness.
-- Passwords hashed with Node.js scrypt and sessions stored in signed HttpOnly cookies.
+- Passwords hashed with Argon2id; 15-minute access tokens with rotating refresh tokens in an HttpOnly cookie and reuse detection.
+- Role-aware workspaces: every member can read, only `OWNER` and `ADMIN` can change data.
+- Monitor state machine that opens an incident after 3 failures and resolves it after 2 successes, with DOWN/RECOVERED emails.
+- Outbound requests pinned to validated public IPs on every redirect hop (SSRF and DNS-rebinding protection).
 - Registration creates the first workspace and owner membership in one PostgreSQL transaction.
-- NestJS standalone worker process ready for BullMQ processors.
+- NestJS standalone worker process running idempotent BullMQ processors.
 - pnpm workspace and Turborepo task orchestration.
 - PostgreSQL 18, Redis 8, and Mailpit local services through Docker Compose.
 - Multi-step API journeys with response variable extraction and business assertions.
@@ -38,12 +41,15 @@ corepack enable
 pnpm install
 copy .env.example .env
 docker compose up -d
+pnpm --filter @uply/database build
+pnpm --filter @uply/database migrate:deploy
+pnpm --filter @uply/database seed
 pnpm dev
 ```
 
 Local endpoints:
 
-- Web: `http://localhost:3000`
+- Web: `http://localhost:3000` (seeded accounts are in `packages/database/prisma/seed.ts`)
 - API liveness: `http://localhost:4000/api/v1/health/live`
 - Mailpit: `http://localhost:8025`
 
@@ -53,8 +59,12 @@ Local endpoints:
 pnpm typecheck
 pnpm lint
 pnpm test
+pnpm test:e2e
 pnpm build
 ```
+
+`pnpm test:e2e` needs migrated PostgreSQL and Redis instances. Point `DATABASE_URL`,
+`REDIS_HOST` and `REDIS_PORT` at disposable ones: the tests write to them.
 
 ## Workspace layout
 

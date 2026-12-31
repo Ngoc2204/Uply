@@ -5,15 +5,15 @@
 | # | Mục tiêu (theo project.md) | Status |
 |---|---|---|
 | 1 | Authentication và quản lý session | ✅ |
-| 2 | Workspace multi-tenant, workspace switcher và RBAC | ✅ |
+| 2 | Workspace multi-tenant, workspace switcher và RBAC | 🚧 thiếu UI switcher, API member/role |
 | 3 | CRUD client và HTTP monitor; pause/resume/check now | ✅ |
 | 4 | Scheduler, Redis queue và HTTP worker | ✅ |
-| 5 | Monitor state machine và incident lifecycle | ✅ |
-| 6 | Email DOWN/RECOVERED có retry và deduplication | ✅ |
-| 7 | Dashboard, biểu đồ, monitor detail | ✅ |
+| 5 | Monitor state machine và incident lifecycle | 🚧 engine xong; thiếu API/UI list, acknowledge, resolve, timeline |
+| 6 | Email DOWN/RECOVERED có retry và deduplication | 🚧 gửi được; thiếu CRUD notification channel, production vẫn trỏ Mailpit |
+| 7 | Dashboard, biểu đồ, monitor detail | 🚧 thiếu biểu đồ, summary/timeseries, p95 |
 | 8 | Client portal chỉ đọc, có data isolation | ✅ |
 | 9 | Audit log và SSRF protection | ✅ |
-| 10 | Unit, integration, E2E test | ✅ |
+| 10 | Unit, integration, E2E test | 🚧 có unit + integration/API e2e; thiếu test trình duyệt |
 | 11 | Docker Compose, CI và live deployment | ✅ |
 
 ## Chi tiết từng Phase
@@ -23,7 +23,9 @@
 - [x] Access token 15 phút, Refresh token HttpOnly cookie
 - [x] JWT Strategy + Auth Guard
 - [x] Workspaces module: list + detail
-- [x] RBAC Guard (`WorkspaceRbacGuard`)
+- [x] RBAC Guard (`WorkspaceRbacGuard`): mọi role đọc, chỉ OWNER/ADMIN ghi
+- [x] Rotate refresh token, phát hiện dùng lại token cũ
+- [ ] API xem/thu hồi session, quản lý member và role
 
 ### Phase 2: Data Model
 - [x] Prisma schema: Client, ClientUser, Monitor, MonitorCheck, Incident, NotificationChannel, NotificationDelivery, AuditLog
@@ -40,12 +42,15 @@
 - [x] Dispatcher: Cron 20s, `FOR UPDATE SKIP LOCKED`, batch 50
 - [x] Check Processor: HTTP request + SSRF validation + lưu MonitorCheck
 - [x] State machine: PENDING→UP→UNSTABLE→DOWN, PAUSED↔PENDING
-- [x] Incident: mở sau 3 lỗi, đóng sau 2 thành công
+- [x] Incident: mở sau 3 lỗi, đóng sau 2 thành công (test với Postgres/Redis thật)
+- [ ] API + UI incident: list, acknowledge, note, resolve
 
 ### Phase 5: Notification
 - [x] Email qua nodemailer + SMTP/Mailpit
 - [x] MONITOR_DOWN + MONITOR_RECOVERED events
 - [x] Deduplication key + retry 3 lần
+- [x] Tạo sẵn channel email của owner khi đăng ký
+- [ ] CRUD notification channel
 
 ### Phase 6: Frontend
 - [x] Landing page + Login/Register + Dashboard shell
@@ -63,7 +68,8 @@
 - [x] Seed script: demo user, clients, monitors, portal user
 - [x] Docker Compose prod: Caddy proxy, PostgreSQL, Redis, API, Worker, Web
 - [x] Live deploy: http://159.65.129.140
-- [x] CI/CD pipeline (GitHub Actions)
+- [x] CI pipeline (GitHub Actions); deploy chạy tay bằng `deploy/deploy.sh`
+- [ ] Helmet, error shape thống nhất, structured log có requestId, `/health/ready`
 
 ### Phase 8: API Journey Monitoring
 - [x] Data model: journey, ordered steps, runs và per-step results

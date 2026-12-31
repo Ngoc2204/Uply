@@ -58,6 +58,10 @@ jobs:
 
       - run: pnpm --filter @uply/database generate
       - run: pnpm --filter @uply/database migrate:deploy
+      # Apps type-check against the built package, not its sources.
+      - run: pnpm --filter @uply/database build
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      - run: pnpm test:e2e
+      - run: pnpm build
