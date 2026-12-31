@@ -6,7 +6,11 @@
       "cache": false,
       "persistent": true
     },
-    "build": { "dependsOn": ["^build"], "outputs": [".next/**", "dist/**"] },
+    "build": {
+      "dependsOn": ["^build"],
+      "env": ["API_ORIGIN"],
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+    },
     "lint": { "dependsOn": ["^lint"] },
     "typecheck": { "dependsOn": ["^typecheck"] },
     "test": { "dependsOn": ["^build"] },
