@@ -12,6 +12,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+import { clientIp } from '../client-ip';
 import { AuthService } from './auth.service';
 import { LoginDto, RegisterDto } from './auth.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -43,7 +44,7 @@ export class AuthController {
   ) {
     const result = await this.auth.register(
       input,
-      request.ip,
+      clientIp(request),
       request.headers['user-agent'],
     );
     this.setRefreshCookie(response, result.refreshToken);
@@ -60,7 +61,7 @@ export class AuthController {
   ) {
     const result = await this.auth.login(
       input,
-      request.ip,
+      clientIp(request),
       request.headers['user-agent'],
     );
     this.setRefreshCookie(response, result.refreshToken);
@@ -79,7 +80,7 @@ export class AuthController {
     }
     const result = await this.auth.refresh(
       token,
-      request.ip,
+      clientIp(request),
       request.headers['user-agent'],
     );
     this.setRefreshCookie(response, result.refreshToken);
